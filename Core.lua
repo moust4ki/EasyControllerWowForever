@@ -82,6 +82,9 @@ local DEFAULTS = {
         extraDisplay = true, showSticks = true, configShortcut = true,
         -- Out of range: the whole spell in red on the gamepad bar (Range.lua)
         rangeTint = false,
+        -- X attacks only the chosen target: the game's enemy soft targeting
+        -- off in its gamepad mode (SoftTarget.lua)
+        noSoftEnemy = false,
         -- A trigger pressed alone switches its bar (Toggle.lua); back to the
         -- top bar when leaving combat
         triggerToggle = false, toggleCombatRelease = true,
