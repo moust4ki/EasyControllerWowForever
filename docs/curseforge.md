@@ -38,12 +38,9 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.27.0
-- **Hawk timers (hunters)**: your hawks' time left on the nameplate over your target, as the game's own hawk icons at the right of its level, or as bars like its cast bar.
-- **Poison menu (rogues)**: one button on the bag counters lists your poisons, a click on one then on a weapon applies it, in combat too.
-- **Reminders**: an alert when you forget your ore or herb tracking, or your poisons.
-- **Profit in the professions window**: next to each recipe, what crafting it to sell brings, at the auction house's and the merchants' prices.
-- **Other addons' keys left to them**: Forever Fishing's X (and other addons' keys) no longer taken back by Easy Controller.
+## What's new in 1.28.0
+- **X attacks only the chosen target** (option): the game's X no longer picks the enemy in front of you and attacks it when nothing is targeted; it attacks only the target you chose.
+- **Quest items no longer needed** (option): in your bags, a red cross on the ones from quests turned in (destroy them), the bank's icon on the ones from quests abandoned (bank them).
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
@@ -58,6 +55,7 @@ Every feature you don't need can be turned off to save even more resources.
 - **Chat keyboard** with smartphone-style word prediction, also in the game's fields (Auction House search...): daisywheel or split keyboard
 - **Quick phrases**: ready-made phrases sent in one press, on the channel you pick, all editable
 - **Red when out of range**: the whole spell, in the button's own shape, not just a dot
+- **X attacks only the chosen target** (option): the game's X no longer picks and attacks the enemy in front of you when nothing is targeted
 - **No error spam** (options): the red "Not enough energy" messages hidden, their voice silenced, or both, the useful ones kept
 - **Highest ranks in one press**: a button in the spellbook puts every lower rank you placed at the highest rank you know, bars, buttons and wheels of all your profiles
 - **Healer/Buff mode**: one button, a heal or a buff on anyone in your party, picked with the right stick like the hunter's aspects, your target kept, each member's health as a ring around their portrait and in %
@@ -68,7 +66,7 @@ Every feature you don't need can be turned off to save even more resources.
 - **Let go of the stick to use** (option): push the right stick toward an item and let it go, no A needed
 - **Wheels that fit**: as many sections as items
 - **Stay seated while eating or bandaging**: a nudged stick no longer wastes the meal, the camera still turns
-- **Quest items** marked in your bags, quest links in the chat
+- **Quest items** marked in your bags, and the ones no quest needs any more (to destroy or to bank), quest links in the chat
 - **Quest mobs**: a skull and what is left (3/10) beside the health bar of the mobs your quests need, items they drop included
 - **Vibrations** on the events you pick
 - **Bag counters** (arrows, soul shards, reagents, bag space…) that glow when you run low, and a **poison menu** for rogues: a poison, a weapon, applied
@@ -326,6 +324,12 @@ Turn it on in Home › Gamepad: when the target is out of range (too far, or too
 shots), the whole spell turns red, in the button's own shape, on the gamepad bar and on the extra
 buttons, instead of the game's small red dot only.
 
+**X attacks only the chosen target**
+In its gamepad mode, the game's X with nothing targeted targets the enemy in front of you and attacks
+it. Turn on Home › Gamepad › X attacks only the chosen target: X then attacks only a target you chose
+yourself (RB), and still talks to NPCs, loots and gathers. Your spells no longer go to an enemy you
+haven't chosen either. Turned off, the game's way comes back.
+
 **Action bars 4 and 5**
 The game hides its bars 2 to 8 in its gamepad UI. Home › Gamepad › Side bars brings back none, bar 4,
 or bars 4 and 5, on the right edge where the game puts them with keyboard and mouse. The game's own
@@ -357,6 +361,11 @@ every 5 minutes, or hide it.
 The items a quest asks to collect (cloth, ore, meat…), which the game does not mark, get the game's
 own quest item border in orange in your bags, and an orange "Quest item (quest name): do not sell"
 line in their tooltip. A warning with a Buyback reminder if you sell one anyway.
+**Mark the ones no longer needed** (Comfort › Quest items, off by default): the game's quest items no
+quest of your log needs any more get a red cross when their quest was turned in (destroy them), or the
+bank's icon when it was abandoned or isn't known (keep them in the bank in case you take the quest
+again); their tooltip names the quest. The cloth or meat a quest asked for is never marked.
+`/ec questitems` lists the quest items of your bags with the reason.
 Beside the health bar of a mob your quests need, a skull and what is left to do: 3/10 (to kill, or
 an item it drops), 3/10 · 1/8 for two quests; nothing once done. Enemy nameplates must be shown.
 
@@ -456,6 +465,7 @@ Install with the CurseForge app, or extract the zip into
 - `/ec profile`: this character's settings, and what each character holds
 - `/ec profile <name>`: put that profile of this character in use
 - `/ec ranks`: your spells at the highest rank you know (also a button in the spellbook)
+- `/ec questitems`: the quest items of your bags, still needed or not, and why
 - `/ec help`: all commands
 - Options: RB + D-pad down, `/ec config`, or *Escape > Options > AddOns > Easy Controller - Forever*
 
