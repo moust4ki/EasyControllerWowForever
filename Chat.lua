@@ -264,6 +264,9 @@ local function slash(msg)
     elseif cmd == "timers" then
         -- The target timers: what the game gives (TargetTimers.lua)
         CK.TargetTimers:Diagnose()
+    elseif cmd == "questitems" or cmd == "qi" then
+        -- The quest items of the bags: needed or not, and why (QuestItems.lua)
+        CK.QuestItems:Diagnose()
     elseif cmd == "debug" then
         s.debug = not s.debug
         CK.seenSticks = nil
@@ -333,6 +336,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         safe(function() CK.TargetTimers:Init() end)
         safe(function() CK.Reticle:Init() end)
         safe(function() CK.Range:Init() end)
+        safe(function() CK.SoftTarget:Init() end)
         safe(function() CK.SideBars:Init() end)
         safe(function() CK.Toggle:Init() end)
         safe(function() CK.Fields:Init() end)

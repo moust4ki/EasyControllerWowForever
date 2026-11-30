@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.28.0
+
+- **X attacks only the chosen target**: Home › Gamepad (off by default). In its gamepad mode, the
+  game's X with nothing targeted targets the enemy in front of you and attacks it (its enemy soft
+  targeting). Turned on, that soft targeting is off: X attacks only a target you chose yourself
+  (RB), and still talks to NPCs, loots and gathers. Your spells no longer go to an enemy you haven't
+  chosen either. The game turns its soft targeting on again at each switch to the gamepad: the addon
+  turns it off again after it, once each time. Turned off, the game's way comes back.
+- **Quest items no longer needed**: Comfort › Quest items › Mark the ones no longer needed (off by
+  default). The game's quest items that no quest of your log needs any more get a mark at the top
+  right of their bag slot:
+  - a **red cross** when their quest was turned in, or when they start a quest you already did:
+    destroy them;
+  - the **bank's icon** when their quest was abandoned, or isn't known: keep them in the bank in case
+    you take the quest again.
+
+  Their tooltip names the quest instead of "do not sell", and the sell warning leaves them alone. The
+  cloth or meat a quest asked for is never marked. Still needed while a quest of your log asks for
+  one: an item to collect, the item the quest gives you to use, its name in the quest's text (a
+  letter to deliver). The addon notes for each character which quests asked for which items, the
+  items a quest gave you as you took it and the quests turned in; items from before only know your
+  current quest log, so they get the bank's icon, never the cross. `/ec questitems` lists each quest
+  item of your bags with its verdict and why.
+
 ## 1.27.0
 
 - **Hawk timers (hunters)**: Comfort › Target timers. Your hawks (one or two at once) on the

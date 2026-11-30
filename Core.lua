@@ -75,11 +75,16 @@ local DEFAULTS = {
     features = {
         drafts = true, linkCapture = true,
         questTooltip = true, questGlow = true, questSellAlert = true, questHoverAlert = true,
+        -- Quest items no quest needs any more: marked in the bags (QuestItems.lua)
+        questDone = false,
         -- Quest mobs: the count beside their health bar (QuestPlates.lua)
         questPlates = true,
         extraDisplay = true, showSticks = true, configShortcut = true,
         -- Out of range: the whole spell in red on the gamepad bar (Range.lua)
         rangeTint = false,
+        -- X attacks only the chosen target: the game's enemy soft targeting
+        -- off in its gamepad mode (SoftTarget.lua)
+        noSoftEnemy = false,
         -- A trigger pressed alone switches its bar (Toggle.lua); back to the
         -- top bar when leaving combat
         triggerToggle = false, toggleCombatRelease = true,
