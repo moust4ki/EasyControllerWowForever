@@ -75,6 +75,8 @@ local DEFAULTS = {
     features = {
         drafts = true, linkCapture = true,
         questTooltip = true, questGlow = true, questSellAlert = true, questHoverAlert = true,
+        -- Quest items no quest needs any more: marked in the bags (QuestItems.lua)
+        questDone = false,
         -- Quest mobs: the count beside their health bar (QuestPlates.lua)
         questPlates = true,
         extraDisplay = true, showSticks = true, configShortcut = true,

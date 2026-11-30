@@ -89,10 +89,10 @@ local function moduleRows(b)
         set = function(v)
             mods.questItems = v
             if v then
-                CK.QuestItems:ScanBags()
-                CK.QuestItems:ScanQuests()
+                CK.QuestItems:Refresh()
+            else
+                CK.QuestItems:RefreshBorders()
             end
-            CK.QuestItems:RefreshBorders()
         end,
         onY = function() Config:SetTab("alerts", 3) end, yVerb = L.V_SETTINGS })
     b.check({ id = "m_up", label = L.LBL_UPGRADES, status = function() return CK.Upgrades:ByStats() and L.STATUS_CLASS_STATS or L.STATUS_ITEM_LEVEL end, tip = L.TIP_UPGRADES,
@@ -749,10 +749,10 @@ local function questRows(b)
         set = function(v)
             mods.questItems = v
             if v then
-                CK.QuestItems:ScanBags()
-                CK.QuestItems:ScanQuests()
+                CK.QuestItems:Refresh()
+            else
+                CK.QuestItems:RefreshBorders()
             end
-            CK.QuestItems:RefreshBorders()
             CK.QuestPlates:Apply()
         end })
     if not mods.questItems then return end
@@ -763,6 +763,13 @@ local function questRows(b)
         set = function(v)
             f.questGlow = v
             CK.QuestItems:RefreshBorders()
+        end })
+    -- (asked) the ones no quest needs any more
+    b.check({ id = "q_done", label = L.LBL_QI_DONE, indent = true, tip = L.FEAT_QUEST_DONE,
+        get = function() return f.questDone end,
+        set = function(v)
+            f.questDone = v
+            CK.QuestItems:Refresh()
         end })
     b.check({ id = "q_sell", label = L.LBL_QI_SELL, indent = true, tip = L.FEAT_QUEST_SELL,
         get = function() return f.questSellAlert end, set = function(v) f.questSellAlert = v end })

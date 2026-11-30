@@ -264,6 +264,9 @@ local function slash(msg)
     elseif cmd == "timers" then
         -- The target timers: what the game gives (TargetTimers.lua)
         CK.TargetTimers:Diagnose()
+    elseif cmd == "questitems" or cmd == "qi" then
+        -- The quest items of the bags: needed or not, and why (QuestItems.lua)
+        CK.QuestItems:Diagnose()
     elseif cmd == "debug" then
         s.debug = not s.debug
         CK.seenSticks = nil

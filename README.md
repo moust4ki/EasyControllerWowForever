@@ -697,6 +697,22 @@ names the quest. In the bags they get the border the game puts on its own quest 
 merchant shows a warning with a reminder of the Buyback tab; with the gamepad bag tooltips turned
 off, selecting one at a merchant warns too.
 
+**No longer needed** (asked; off by default, Comfort › Quest items): the game's own quest items
+(not the cloth or meat a quest asked for, ordinary goods once it is done) that no quest of your log
+needs any more get a mark at the top right of their bag slot, and their tooltip says why:
+
+- a **red cross** when their quest was turned in, or when they start a quest you already did: you
+  can destroy them;
+- the **bank's icon** when their quest was abandoned, or when no quest of your log asks for them and
+  none ever did as far as the addon knows: keep them in the bank in case you take the quest again.
+
+Still needed while a quest of your log asks for one: an item to collect (by its name), the item the
+quest gives you to use, its name in the quest's text (a letter to deliver), the quests it was seen
+with. The addon notes for each character which quests asked for which items, the items that came
+into the bags as a quest was taken (the ones it gives you) and the quests turned in: items from
+before it was installed only know your current quest log. `/ec questitems` lists the quest items of
+your bags, each with its verdict and why.
+
 **Quest mobs** (on with the module; asked): beside the health bar of a mob one of your quests needs,
 a skull and what is left: **3/10** (to kill, or an item it drops), **3/10 · 1/8** when it counts for
 two quests, the skull alone for a single one; nothing once done. The game says it itself: its data
@@ -862,6 +878,7 @@ In the configuration panel (RB + D-pad down, `/ec config`):
 | `/ec profile [name]` | this character's settings and the others'; with a name, put that profile in use |
 | `/ec binds` | the game's buttons replaced, what each key runs now, and the keys another addon holds |
 | `/ec timers` | the hawk timers: the nameplate's cast bar style, the totem slots as the game gives them |
+| `/ec questitems` | the quest items of your bags: needed or not any more, and why |
 | `/ec ranks` | your spells at the highest rank you know (also a button at the bottom of the spellbook) |
 | `/ec glyphs` | list the game's gamepad button icons |
 | `/ec debug` | print received buttons and sticks |

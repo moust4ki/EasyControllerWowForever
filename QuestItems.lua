@@ -10,6 +10,9 @@ local L = CK.L
 -- The game itself only marks quest-class items and quest starters. The items
 -- a quest asks to collect (cloth, ore, meat...) are ordinary trade goods: they
 -- are found by matching the item objectives of the quest log by name.
+--
+-- Its quest items no quest of the log needs any more get a mark in the bags
+-- (option): see "No longer needed" below.
 local QI = {}
 CK.QuestItems = QI
 
@@ -97,6 +100,7 @@ local function objectiveItemName(text)
 end
 
 function QI:ScanQuests()
+    if self.ScanNeeds then self:ScanNeeds() end
     if not self.atMerchant then wipe(objectiveNames) end
     if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetQuestObjectives) then return end
     for i = 1, C_QuestLog.GetNumQuestLogEntries() do
@@ -114,13 +118,309 @@ function QI:ScanQuests()
 end
 
 ---------------------------------------------------------------------------
+-- No longer needed (asked: the quest items of quests turned in or
+-- abandoned, to bank or destroy). Only the game's quest items (quest class,
+-- quest binding, its bag info): the cloth or meat a quest asked for are
+-- ordinary goods once it is done. Still needed while a quest of the log
+-- asks for it: one of its item objectives by name, the quest's own usable
+-- item, its name in the quest's text (a letter to deliver), a quest it was
+-- noted with. Otherwise:
+--   "done": a quest it was noted with is turned in, or it starts a quest
+--     already done: a red cross, it can be destroyed;
+--   "dropped": its quests left the log without being turned in (abandoned),
+--     or no quest asks for it and none was ever noted with it: the bank's
+--     icon, kept there in case the quest is taken again.
+-- Noted with (each character's, by GUID, in CK.db.questDone): the quests
+-- that asked for each item, the items that came into the bags as a quest
+-- was taken (the ones it gives), the quests turned in.
+---------------------------------------------------------------------------
+local GIVEN_BEFORE = 2      -- seconds: an item come in just before a quest is taken
+local GIVEN_AFTER = 5       -- or just after: given by that quest
+
+local active = {}           -- questID -> its title (or true), the quests of the log
+local askedByName = {}      -- item name -> questID (an item objective)
+local askedByID = {}        -- itemID -> questID (the quest's usable item)
+local questText = {}        -- questID -> its text and objectives, lower case
+local verdicts = {}         -- itemID -> { kind = "done"|"dropped", title }, the bags' items
+QI.verdicts = verdicts
+
+local function plain(v)
+    if CK.PlainText then return CK.PlainText(v) end
+    if type(v) == "string" and v ~= "" then return v end
+end
+
+-- This character's notes (nil before the saved variables, without a GUID)
+function QI:Memory()
+    local db = CK.db
+    if not (db and UnitGUID) then return nil end
+    local ok, guid = pcall(UnitGUID, "player")
+    guid = ok and plain(guid)
+    if not guid then return nil end
+    if type(db.questDone) ~= "table" then db.questDone = {} end
+    local m = db.questDone[guid]
+    if type(m) ~= "table" then
+        m = {}
+        db.questDone[guid] = m
+    end
+    if type(m.items) ~= "table" then m.items = {} end
+    if type(m.turnedIn) ~= "table" then m.turnedIn = {} end
+    return m
+end
+
+-- One of the game's quest items (not the goods a quest asks for)
+local function questOnly(id, info)
+    if info and (info.isQuestItem or info.questID) then return true end
+    if classOf(id) == QUEST_CLASS then return true end
+    return select(14, itemInfo(id)) == QUEST_BIND
+end
+QI.QuestOnly = questOnly
+
+-- What each quest of the log asks for
+function QI:ScanNeeds()
+    wipe(active)
+    wipe(askedByName)
+    wipe(askedByID)
+    wipe(questText)
+    if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo) then return end
+    for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+        local info = C_QuestLog.GetInfo(i)
+        local quest = info and not info.isHeader and info.questID
+        if quest then
+            active[quest] = plain(info.title) or true
+            for _, objective in ipairs(C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(quest) or {}) do
+                if objective.type == "item" and plain(objective.text) then
+                    local name = objectiveItemName(objective.text)
+                    if name then askedByName[name] = quest end
+                end
+            end
+            -- The item the quest gives to use (the tracker's button)
+            if GetQuestLogSpecialItemInfo then
+                local ok, link = pcall(GetQuestLogSpecialItemInfo, i)
+                local id = ok and itemIDFromLink(plain(link))
+                if id then askedByID[id] = quest end
+            end
+            -- Its text: the letter to deliver, the package to bring
+            if GetQuestLogQuestText then
+                local ok, text, objectives = pcall(GetQuestLogQuestText, i)
+                if ok then questText[quest] = ((plain(text) or "") .. "\n" .. (plain(objectives) or "")):lower() end
+            end
+        end
+    end
+end
+
+-- The quest of the log asking for an item now (nil: none)
+local function askedNow(id, name)
+    if askedByID[id] then return askedByID[id] end
+    if askedByName[name] then return askedByName[name] end
+    local key = name:lower()
+    for quest, text in pairs(questText) do
+        if text:find(key, 1, true) then return quest end
+    end
+end
+
+local function note(m, id, quest)
+    local quests = m.items[id]
+    if type(quests) ~= "table" then
+        quests = {}
+        m.items[id] = quests
+    end
+    local title = active[quest]
+    quests[quest] = type(title) == "string" and title or quests[quest] or true
+end
+
+local function turnedIn(m, quest)
+    if m and m.turnedIn[quest] then return true end
+    if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+        local ok, done = pcall(C_QuestLog.IsQuestFlaggedCompleted, quest)
+        return ok and done == true
+    end
+    return false
+end
+
+local function questTitle(quest, known)
+    if type(known) == "string" then return known end
+    if type(active[quest]) == "string" then return active[quest] end
+    if C_QuestLog and C_QuestLog.GetTitleForQuestID then
+        local ok, title = pcall(C_QuestLog.GetTitleForQuestID, quest)
+        return ok and plain(title) or nil
+    end
+end
+
+-- An item of the bags: "done", "dropped" or nil (still needed, not a quest
+-- item, its data or the quest log not read yet), the quest's title (or
+-- nil), and why (/ec questitems)
+function QI:Explain(id, info)
+    if not questOnly(id, info) then return nil, nil, "not a quest item" end
+    if not self.logSeen then return nil, nil, "quest log not read yet" end
+    local name = plain((itemInfo(id)))
+    if not name then
+        self.waiting = true
+        return nil, nil, "item data not loaded yet"
+    end
+    local m = self:Memory()
+    local starts = info and info.questID
+    if starts then
+        if active[starts] or info.isActive then return nil, nil, "starts a quest of the log" end
+        if turnedIn(m, starts) then return "done", questTitle(starts), "starts a quest already done" end
+        return nil, nil, "starts a quest not done yet"
+    end
+    local quest = askedNow(id, name)
+    if quest then return nil, nil, "asked by " .. tostring(questTitle(quest) or quest) end
+    local quests = m and m.items[id]
+    if type(quests) ~= "table" or not next(quests) then
+        return "dropped", nil, "no quest of the log asks for it, none noted with it"
+    end
+    local done, dropped
+    for q, title in pairs(quests) do
+        if active[q] then return nil, nil, "noted with " .. tostring(questTitle(q, title) or q) .. ", in the log" end
+        if turnedIn(m, q) then
+            done = done or questTitle(q, title) or false
+        else
+            dropped = dropped or questTitle(q, title) or false
+        end
+    end
+    if done ~= nil then return "done", done or nil, "noted with a quest turned in" end
+    return "dropped", dropped or nil, "noted with quests that left the log, not turned in"
+end
+
+-- The game's quest items in the bags: { id, info, count } each
+local function bagQuestItems()
+    local list = {}
+    if not (C_Container and C_Container.GetContainerNumSlots) then return list end
+    for bag = 0, NUM_BAGS do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local id = C_Container.GetContainerItemID(bag, slot)
+            if id then
+                local info = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+                if questOnly(id, info) then
+                    local item = C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
+                    local count = item and CK.Plain and CK.Plain(item.stackCount) or 1
+                    list[#list + 1] = { id = id, info = info, count = count, bag = bag, slot = slot }
+                end
+            end
+        end
+    end
+    return list
+end
+
+-- The bags read: notes taken (the quests asking for each item now, the
+-- items a quest just gave), each item's verdict kept (marks, tooltip)
+function QI:ScanVerdicts()
+    if not self.atMerchant then wipe(verdicts) end
+    self.waiting = false
+    local m = self:Memory()
+    local now = GetTime()
+    local items = bagQuestItems()
+    local counts = {}
+    for _, item in ipairs(items) do counts[item.id] = (counts[item.id] or 0) + item.count end
+    -- Come in since the last look (not at the first one, the login's)
+    self.arrived = self.arrived or {}
+    if self.counts then
+        for id, n in pairs(counts) do
+            if n > (self.counts[id] or 0) then self.arrived[id] = now end
+        end
+    end
+    self.counts = counts
+    if self.given and now - self.given.at > GIVEN_AFTER then self.given = nil end
+    if m then
+        for _, item in ipairs(items) do
+            local name = plain((itemInfo(item.id)))
+            local quest = name and askedNow(item.id, name)
+            if quest then note(m, item.id, quest) end
+            if self.given and self.arrived[item.id] and self.arrived[item.id] >= self.given.at then
+                note(m, item.id, self.given.quest)
+            end
+        end
+    end
+    for _, item in ipairs(items) do
+        if not verdicts[item.id] then
+            local kind, title = self:Explain(item.id, item.info)
+            if kind then verdicts[item.id] = { kind = kind, title = title } end
+        end
+    end
+end
+
+-- A quest taken: the items come in with it are its own
+function QI:Accepted(quest)
+    if type(quest) ~= "number" then return end
+    local now = GetTime()
+    self.given = { quest = quest, at = now }
+    self:ScanNeeds()
+    local m = self:Memory()
+    if not m then return end
+    for id, at in pairs(self.arrived or {}) do
+        if now - at <= GIVEN_BEFORE and (self.counts or {})[id] then note(m, id, quest) end
+    end
+end
+
+function QI:TurnedIn(quest)
+    local m = self:Memory()
+    if m and type(quest) == "number" then m.turnedIn[quest] = true end
+end
+
+-- Everything read again, the bags redrawn
+function QI:Refresh()
+    self:ScanBags()
+    self:ScanQuests()
+    self:ScanVerdicts()
+    self:RefreshBorders()
+end
+
+-- /ec questitems: each quest item of the bags, its verdict and why
+function QI:Diagnose()
+    local s = CK.db and CK.db.settings
+    CK:Print("quest items: module %s, marks %s, quest log read %s, %d quests in it",
+        tostring(enabled() and true or false), tostring(s and s.features.questDone and true or false),
+        tostring(self.logSeen and true or false), (function() local n = 0 for _ in pairs(active) do n = n + 1 end return n end)())
+    local m = self:Memory()
+    local items = bagQuestItems()
+    if #items == 0 then CK:Print("no quest item in the bags") end
+    local seen = {}
+    for _, item in ipairs(items) do
+        if not seen[item.id] then
+            seen[item.id] = true
+            local kind, title, why = self:Explain(item.id, item.info)
+            local notes = {}
+            for q, t in pairs(m and type(m.items[item.id]) == "table" and m.items[item.id] or {}) do
+                notes[#notes + 1] = format("%s%s", type(t) == "string" and t or tostring(q), turnedIn(m, q) and " (turned in)" or (active[q] and " (in the log)" or ""))
+            end
+            local link = C_Container.GetContainerItemLink(item.bag, item.slot) or tostring(item.id)
+            CK:Print("%s: %s%s, %s%s", link, kind or "needed", title and (" [" .. title .. "]") or "", why,
+                #notes > 0 and ("; noted with " .. table.concat(notes, ", ")) or "")
+        end
+    end
+end
+
+---------------------------------------------------------------------------
 -- Tooltip line
 ---------------------------------------------------------------------------
 local function feature(name)
     return enabled() and CK.db.settings.features[name]
 end
 
+local DONE_COLOR = { 1, 0.45, 0.45 }
+local BANK_COLOR = { 1, 0.82, 0 }
+
+-- A quest item no longer needed (the mark option on): its verdict
+function QI:NoLongerNeeded(item)
+    local id = itemIDFromLink(item)
+    return feature("questDone") and id and verdicts[id] or nil
+end
+
+local function verdictText(v)
+    if v.kind == "done" then
+        return v.title and format(L.QUEST_ITEM_DONE_FOR, v.title) or L.QUEST_ITEM_DONE
+    end
+    return v.title and format(L.QUEST_ITEM_DROPPED_FOR, v.title) or L.QUEST_ITEM_UNASKED
+end
+
 local function addLine(tooltip, link)
+    local v = QI:NoLongerNeeded(link)
+    if v then
+        local c = v.kind == "done" and DONE_COLOR or BANK_COLOR
+        tooltip:AddLine(verdictText(v), c[1], c[2], c[3], true)
+        return true
+    end
     if not feature("questTooltip") or not QI:IsQuestItem(link) then return false end
     local quest = QI:ObjectiveQuest(link)
     tooltip:AddLine(quest and format(L.QUEST_ITEM_FOR, quest) or L.QUEST_ITEM_TIP, ORANGE[1], ORANGE[2], ORANGE[3], true)
@@ -149,7 +449,7 @@ function QI:HookBagButtons()
         if not (feature("questHoverAlert") and self.atMerchant and GetCVarBool("GamepadDisableTooltips")) then return end
         if not (button and button.GetBagID and C_Container and C_Container.GetContainerItemLink) then return end
         local link = C_Container.GetContainerItemLink(button:GetBagID(), button:GetID())
-        if link and self:IsQuestItem(link) and UIErrorsFrame then
+        if link and self:IsQuestItem(link) and not self:NoLongerNeeded(link) and UIErrorsFrame then
             UIErrorsFrame:AddMessage(L.QUEST_ITEM_TIP, ORANGE[1], ORANGE[2], ORANGE[3], 1)
         end
     end, self)
@@ -185,6 +485,34 @@ local function borderFor(button)
     return border
 end
 
+-- No longer needed: a red cross (destroy it) or the bank's icon (keep it
+-- there), top right of the button (the auction house's word is top left,
+-- the upgrade arrow and the count bottom right)
+local DONE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+local BANK_ATLAS = "Banker"
+local BANK_FILE = "Interface\\Minimap\\Tracking\\Banker"
+local icons = setmetatable({}, { __mode = "k" })
+QI.icons = icons
+
+local function showIcon(button, kind)
+    local icon = icons[button]
+    if not icon then
+        icon = button:CreateTexture(nil, "OVERLAY", nil, 5)
+        icon:SetSize(16, 16)
+        icon:SetPoint("TOPRIGHT", -1, -1)
+        icons[button] = icon
+    end
+    if kind == "done" then
+        icon:SetTexture(DONE_ICON)
+    elseif C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(BANK_ATLAS) then
+        icon:SetAtlas(BANK_ATLAS)
+    else
+        icon:SetTexture(BANK_FILE)
+    end
+    icon.kind = kind
+    icon:Show()
+end
+
 -- The game draws its own border (or "!") on this bag slot
 local function markedByGame(bag, slot)
     local info = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
@@ -202,6 +530,12 @@ function QI:UpdateBorders(frame)
             borderFor(button):Show()
         elseif borders[button] then
             borders[button]:Hide()
+        end
+        local v = id and self:NoLongerNeeded(id)
+        if v then
+            showIcon(button, v.kind)
+        elseif icons[button] then
+            icons[button]:Hide()
         end
     end
 end
@@ -241,7 +575,7 @@ function QI:CheckSales()
         local link = GetBuybackItemLink(i)
         if link then
             now[link] = (now[link] or 0) + 1
-            if now[link] > (buyback[link] or 0) and self:IsQuestItem(link) then
+            if now[link] > (buyback[link] or 0) and self:IsQuestItem(link) and not self:NoLongerNeeded(link) then
                 if UIErrorsFrame then UIErrorsFrame:AddMessage(L.QUEST_ITEM_SOLD_SHORT, ORANGE[1], ORANGE[2], ORANGE[3], 1) end
                 CK:Print(L.QUEST_ITEM_SOLD, link)
             end
@@ -263,31 +597,53 @@ function QI:Init()
     f:RegisterEvent("MERCHANT_SHOW")
     f:RegisterEvent("MERCHANT_CLOSED")
     f:RegisterEvent("MERCHANT_UPDATE")
-    f:SetScript("OnEvent", function(_, event)
+    f:RegisterEvent("QUEST_ACCEPTED")
+    f:RegisterEvent("QUEST_TURNED_IN")
+    f:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    f:SetScript("OnEvent", function(_, event, arg1)
         -- Left the merchant: so, whatever the module's state
         if event == "MERCHANT_CLOSED" then QI.atMerchant = false end
+        if event == "QUEST_LOG_UPDATE" then QI.logSeen = true end
         if not enabled() then return end
         if event == "MERCHANT_SHOW" then
             QI:ScanBags()
             QI:ScanQuests()
+            QI:ScanVerdicts()
             QI.atMerchant = true
             snapshotBuyback()
         elseif event == "MERCHANT_CLOSED" then
             QI.atMerchant = false
-            QI:ScanBags()
-            QI:ScanQuests()
+            QI:Refresh()
         elseif event == "MERCHANT_UPDATE" then
             QI:CheckSales()
         elseif event == "QUEST_LOG_UPDATE" then
+            -- A quest taken or turned in: other items need the border, the mark
             QI:ScanQuests()
-            -- A quest taken or turned in: other items need the border
+            QI:ScanVerdicts()
             QI:RefreshBorders()
+        elseif event == "QUEST_ACCEPTED" then
+            QI:Accepted(arg1)
+        elseif event == "QUEST_TURNED_IN" then
+            QI:TurnedIn(arg1)
+        elseif event == "GET_ITEM_INFO_RECEIVED" then
+            -- An item's name arrived: only when one was missing
+            if QI.waiting then
+                QI:ScanVerdicts()
+                QI:RefreshBorders()
+            end
         else
             -- Sales show up in the buyback list after the bag update
             QI:CheckSales()
             QI:ScanBags()
+            QI:ScanVerdicts()
+            QI:RefreshBorders()
         end
     end)
+    -- A /reload: the quest log is there already
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and (C_QuestLog.GetNumQuestLogEntries() or 0) > 0 then
+        self.logSeen = true
+    end
     self:ScanBags()
     self:ScanQuests()
+    self:ScanVerdicts()
 end
