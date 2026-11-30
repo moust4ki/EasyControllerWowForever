@@ -259,13 +259,14 @@ function QI:Explain(id, info)
     end
     local m = self:Memory()
     local starts = info and info.questID
+    if starts and (active[starts] or info.isActive) then return nil, nil, "starts a quest of the log" end
+    -- (another quest may still ask for a quest's starter)
+    local quest = askedNow(id, name)
+    if quest then return nil, nil, "asked by " .. tostring(questTitle(quest) or quest) end
     if starts then
-        if active[starts] or info.isActive then return nil, nil, "starts a quest of the log" end
         if turnedIn(m, starts) then return "done", questTitle(starts), "starts a quest already done" end
         return nil, nil, "starts a quest not done yet"
     end
-    local quest = askedNow(id, name)
-    if quest then return nil, nil, "asked by " .. tostring(questTitle(quest) or quest) end
     local quests = m and m.items[id]
     if type(quests) ~= "table" or not next(quests) then
         return "dropped", nil, "no quest of the log asks for it, none noted with it"
