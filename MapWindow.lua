@@ -1132,6 +1132,13 @@ local function displayRows(b)
             f.rangeTint = v
             CK.Range:Apply()
         end })
+    -- (asked) X: the chosen target only, the game's enemy soft targeting off
+    b.check({ id = "d_soft_enemy", label = L.LBL_NO_SOFT_ENEMY, tip = L.TIP_NO_SOFT_ENEMY,
+        get = function() return f.noSoftEnemy == true end,
+        set = function(v)
+            f.noSoftEnemy = v
+            CK.SoftTarget:Apply()
+        end })
     -- The game's action bars 4 and 5: none, bar 4, both
     local sides = { L.SIDE_BARS_NONE, L.SIDE_BARS_ONE, L.SIDE_BARS_TWO }
     local SBars = CK.SideBars

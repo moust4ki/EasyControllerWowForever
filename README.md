@@ -445,6 +445,14 @@ Home › Gamepad › Red when out of range: the whole spell turns red on the gam
 extra buttons when the target is out of range (too far, or too close for a hunter's shots), instead of
 the game's small red dot only.
 
+### X attacks only the chosen target
+
+In its gamepad mode, the game's X with nothing targeted targets the enemy in front of you and attacks
+it (the game's enemy soft targeting). Home › Gamepad › **X attacks only the chosen target** (off by
+default) turns that soft targeting off: X then attacks only a target you chose yourself (RB). X still
+talks to NPCs, loots and gathers. Your spells no longer go to an enemy you haven't chosen either.
+Turned off, the game's own behaviour comes back.
+
 ### Action bars 4 and 5
 
 The game hides its action bars 2 to 8 in its gamepad UI. Home › Gamepad › **Side bars** brings two of
