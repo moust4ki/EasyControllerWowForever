@@ -447,11 +447,13 @@ the game's small red dot only.
 
 ### X attacks only the chosen target
 
-In its gamepad mode, the game's X with nothing targeted targets the enemy in front of you and attacks
-it (the game's enemy soft targeting). Home › Gamepad › **X attacks only the chosen target** (off by
-default) turns that soft targeting off: X then attacks only a target you chose yourself (RB). X still
-talks to NPCs, loots and gathers. Your spells no longer go to an enemy you haven't chosen either.
-Turned off, the game's own behaviour comes back.
+In its gamepad mode, the game picks enemies for you. With nothing targeted, its X targets the enemy in
+front of you and attacks it (the game's enemy soft targeting). An enemy that attacks you becomes your
+target, and a harmful spell cast with nothing targeted takes an enemy by itself. Home › Gamepad › **X
+attacks only the chosen target** (off by default) turns all three off: X then attacks only a target you
+chose yourself (RB). X still talks to NPCs, loots and gathers. The game's aim stays: with nothing
+targeted, X attacks an enemy right under the dot in the middle of the screen. Turned off, the game's own
+behaviour comes back.
 
 ### Action bars 4 and 5
 
