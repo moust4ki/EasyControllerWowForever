@@ -144,6 +144,7 @@ CK.LOCALES.deDE = {
     TIP_RANGE_TINT = "Außer Reichweite (zu weit, oder für die Schüsse des Jägers zu nah) wird der ganze Zauber auf der Gamepad-Leiste und den Zusatztasten rot, statt nur des kleinen roten Punkts des Spiels. Ausgeschaltet: das Aussehen des Spiels.",
     LBL_NO_SOFT_ENEMY = "X greift nur das gewählte Ziel an",
     TIP_NO_SOFT_ENEMY = "Im Gamepad-Modus nimmt das X des Spiels ohne Ziel den Gegner vor dir ins Ziel und greift ihn an (seine weiche Zielerfassung für Gegner). Aktiviert: diese weiche Zielerfassung ist aus, X greift nur ein Ziel an, das du selbst gewählt hast (RB). X spricht weiterhin mit NPCs, plündert und sammelt. Auch deine Zauber gehen nicht mehr auf einen Gegner, den du nicht gewählt hast. Deaktiviert: das Verhalten des Spiels.",
+    SOFT_ENEMY_REFUSED = "Das Spiel hat sich geweigert, seine weiche Zielerfassung für Gegner auszuschalten: X greift weiter den Gegner vor dir an.",
     LBL_SIDE_BARS = "Seitenleisten",
     TIP_SIDE_BARS = "Die Aktionsleisten 4 und 5 des Spiels auch in seiner Gamepad-Oberfläche, am rechten Rand wie mit Tastatur und Maus: keine, nur Leiste 4 oder beide. Ihre Zauber, ihre Tasten (Tastenbelegung > Aktionsleiste 4 / 5) und ein Mausklick. Die Kästchen des Spiels (Optionen > Aktionsleisten) bleiben für seine Tastatur- und Maus-Oberfläche. Keine: nichts am Spiel geändert.",
     SIDE_BARS_NONE = "Keine",

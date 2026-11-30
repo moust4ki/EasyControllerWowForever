@@ -144,6 +144,7 @@ CK.LOCALES.itIT = {
     TIP_RANGE_TINT = "Fuori portata (troppo lontano, o troppo vicino per i tiri del cacciatore), tutto l'incantesimo diventa rosso sulla barra del controller e sui pulsanti extra, invece del solo piccolo punto rosso del gioco. Disattivato: l'aspetto del gioco.",
     LBL_NO_SOFT_ENEMY = "X attacca solo il bersaglio scelto",
     TIP_NO_SOFT_ENEMY = "In modalità controller, la X del gioco, senza bersaglio, seleziona il nemico davanti a te e lo attacca (il suo bersaglio morbido dei nemici). Attivato: quel bersaglio morbido è disattivato, X attacca solo un bersaglio che hai scelto tu (RB). X continua a parlare con i PNG, a raccogliere il bottino e le risorse. Nemmeno i tuoi incantesimi vanno più a un nemico che non hai scelto. Disattivato: il comportamento del gioco.",
+    SOFT_ENEMY_REFUSED = "Il gioco ha rifiutato di disattivare il suo bersaglio morbido dei nemici: X continua ad attaccare il nemico davanti a te.",
     LBL_SIDE_BARS = "Barre laterali",
     TIP_SIDE_BARS = "Le barre delle azioni 4 e 5 del gioco anche nella sua interfaccia del controller, sul bordo destro come con tastiera e mouse: nessuna, solo la barra 4 o entrambe. I loro incantesimi, i loro tasti (Assegnazione tasti > Barra delle azioni 4 / 5) e un clic del mouse. Le caselle del gioco (Opzioni > Barre delle azioni) restano per la sua interfaccia tastiera e mouse. Nessuna: niente del gioco cambia.",
     SIDE_BARS_NONE = "Nessuna",

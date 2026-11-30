@@ -50,6 +50,11 @@ function ST:Apply()
         self.applied = GetCVar(CVAR) == "0"
         -- Refused (combat?): again when it ends
         self.pending = not self.applied
+        -- Refused out of combat: the game keeps it, said once
+        if self.pending and not InCombatLockdown() and not self.told then
+            self.told = true
+            CK:Print(CK.L.SOFT_ENEMY_REFUSED)
+        end
     elseif self.applied or self.pending then
         if self:GamepadUI() then
             setTemp(GAME_VALUE)

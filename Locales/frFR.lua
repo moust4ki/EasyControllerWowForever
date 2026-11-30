@@ -144,6 +144,7 @@ CK.LOCALES.frFR = {
     TIP_RANGE_TINT = "Hors de portée (trop loin, ou trop près pour les tirs du chasseur), tout le sort devient rouge sur la barre manette et les boutons en plus, au lieu du seul petit point rouge du jeu. Désactivé : l'aspect du jeu.",
     LBL_NO_SOFT_ENEMY = "X n'attaque que la cible choisie",
     TIP_NO_SOFT_ENEMY = "En mode manette, le X du jeu, sans cible, prend l'ennemi devant vous et l'attaque (son ciblage doux des ennemis). Activé : ce ciblage doux est coupé, X n'attaque qu'une cible que vous avez choisie vous-même (RB). X parle toujours aux PNJ, ramasse le butin et récolte. Vos sorts ne partent plus non plus vers un ennemi que vous n'avez pas choisi. Désactivé : le comportement du jeu.",
+    SOFT_ENEMY_REFUSED = "Le jeu a refusé de couper son ciblage doux des ennemis : X continue d'attaquer l'ennemi devant vous.",
     LBL_SIDE_BARS = "Barres latérales",
     TIP_SIDE_BARS = "Les barres d'action 4 et 5 du jeu aussi dans son interface manette, au bord droit comme au clavier et à la souris : aucune, la barre 4 seule ou les deux. Leurs sorts, leurs touches (Raccourcis > Barre d'action 4 / 5) et un clic à la souris. Les cases du jeu (Options > Barres d'action) restent pour son interface clavier et souris. Aucune : rien du jeu n'est changé.",
     SIDE_BARS_NONE = "Aucune",

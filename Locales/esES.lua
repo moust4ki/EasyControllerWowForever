@@ -144,6 +144,7 @@ CK.LOCALES.esES = {
     TIP_RANGE_TINT = "Fuera de alcance (demasiado lejos, o demasiado cerca para los disparos del cazador), todo el hechizo se vuelve rojo en la barra del mando y en los botones adicionales, en lugar de solo el pequeño punto rojo del juego. Desactivado: el aspecto del juego.",
     LBL_NO_SOFT_ENEMY = "X solo ataca al objetivo elegido",
     TIP_NO_SOFT_ENEMY = "En el modo mando, la X del juego, sin objetivo, selecciona al enemigo que tienes delante y lo ataca (su selección suave de enemigos). Activado: esa selección suave se desactiva, X solo ataca a un objetivo que hayas elegido tú (RB). X sigue hablando con los PNJ, despojando y recolectando. Tus hechizos tampoco van ya a un enemigo que no hayas elegido. Desactivado: el comportamiento del juego.",
+    SOFT_ENEMY_REFUSED = "El juego se ha negado a desactivar su selección suave de enemigos: X sigue atacando al enemigo que tienes delante.",
     LBL_SIDE_BARS = "Barras laterales",
     TIP_SIDE_BARS = "Las barras de acción 4 y 5 del juego también en su interfaz de mando, en el borde derecho como con teclado y ratón: ninguna, solo la barra 4 o las dos. Sus hechizos, sus teclas (Asignación de teclas > Barra de acción 4 / 5) y un clic del ratón. Las casillas del juego (Opciones > Barras de acción) siguen para su interfaz de teclado y ratón. Ninguna: nada del juego cambia.",
     SIDE_BARS_NONE = "Ninguna",

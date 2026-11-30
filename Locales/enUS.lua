@@ -153,6 +153,7 @@ CK.L = {
     TIP_RANGE_TINT = "Out of range (too far, or too close for a hunter's shots), the whole spell turns red on the gamepad bar and on the extra buttons, instead of the game's small red dot only. Turned off: the game's look.",
     LBL_NO_SOFT_ENEMY = "X attacks only the chosen target",
     TIP_NO_SOFT_ENEMY = "In its gamepad mode, the game's X with nothing targeted targets the enemy in front of you and attacks it (its enemy soft targeting). Turned on: that soft targeting is off, so X attacks only a target you chose yourself (RB). X still talks to NPCs, loots and gathers. Your spells no longer go to an enemy you haven't chosen either. Turned off: the game's way.",
+    SOFT_ENEMY_REFUSED = "The game refused to turn its enemy soft targeting off: X keeps attacking the enemy in front of you.",
     LBL_SIDE_BARS = "Side bars",
     TIP_SIDE_BARS = "The game's action bars 4 and 5 in its gamepad UI too, on the right edge as with keyboard and mouse: none, bar 4 alone, or both. Their spells, their keys (Key Bindings > Action Bar 4 / 5) and a mouse click. The game's boxes (Options > Action Bars) stay for its keyboard and mouse UI. None: nothing of the game's changed.",
     SIDE_BARS_NONE = "None",
