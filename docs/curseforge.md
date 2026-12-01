@@ -38,9 +38,9 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.28.0
-- **X attacks only the chosen target** (option): the game's X no longer picks the enemy in front of you and attacks it when nothing is targeted; it attacks only the target you chose.
-- **Quest items no longer needed** (option): in your bags, a red cross on the ones from quests turned in (destroy them), the bank's icon on the ones from quests abandoned (bank them).
+## What's new in 1.28.1
+- **X attacks only the chosen target**: an enemy that attacks you no longer becomes your target, and a harmful spell cast with nothing targeted no longer picks an enemy (both new in the game's latest build), so X no longer attacks them.
+- **Wheels in a fight**: your spells' cooldowns show again on the wheels during combat.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
@@ -55,7 +55,7 @@ Every feature you don't need can be turned off to save even more resources.
 - **Chat keyboard** with smartphone-style word prediction, also in the game's fields (Auction House search...): daisywheel or split keyboard
 - **Quick phrases**: ready-made phrases sent in one press, on the channel you pick, all editable
 - **Red when out of range**: the whole spell, in the button's own shape, not just a dot
-- **X attacks only the chosen target** (option): the game's X no longer picks and attacks the enemy in front of you when nothing is targeted
+- **X attacks only the chosen target** (option): the game no longer picks enemies for you (the one in front of you, one that attacks you, one for a spell cast with no target)
 - **No error spam** (options): the red "Not enough energy" messages hidden, their voice silenced, or both, the useful ones kept
 - **Highest ranks in one press**: a button in the spellbook puts every lower rank you placed at the highest rank you know, bars, buttons and wheels of all your profiles
 - **Healer/Buff mode**: one button, a heal or a buff on anyone in your party, picked with the right stick like the hunter's aspects, your target kept, each member's health as a ring around their portrait and in %
@@ -325,10 +325,12 @@ shots), the whole spell turns red, in the button's own shape, on the gamepad bar
 buttons, instead of the game's small red dot only.
 
 **X attacks only the chosen target**
-In its gamepad mode, the game's X with nothing targeted targets the enemy in front of you and attacks
-it. Turn on Home › Gamepad › X attacks only the chosen target: X then attacks only a target you chose
-yourself (RB), and still talks to NPCs, loots and gathers. Your spells no longer go to an enemy you
-haven't chosen either. Turned off, the game's way comes back.
+In its gamepad mode, the game picks enemies for you. With nothing targeted, its X targets the enemy in
+front of you and attacks it; an enemy that attacks you becomes your target; a harmful spell cast with
+nothing targeted takes an enemy by itself. Turn on Home › Gamepad › X attacks only the chosen
+target: all three are off, X then attacks only a target you chose yourself (RB), and still talks to
+NPCs, loots and gathers. The game's aim stays: with nothing targeted, X attacks an enemy right under
+the dot in the middle of the screen. Turned off, the game's way comes back.
 
 **Action bars 4 and 5**
 The game hides its bars 2 to 8 in its gamepad UI. Home › Gamepad › Side bars brings back none, bar 4,
