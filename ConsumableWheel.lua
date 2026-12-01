@@ -1794,24 +1794,42 @@ local function entryCooldown(e)
 end
 W.EntryCooldown = entryCooldown
 
+-- A value the game keeps secret from addons (spell cooldowns in combat):
+-- not to be compared nor handed to a cooldown frame
+local function hidden(v) return issecretvalue ~= nil and issecretvalue(v) or false end
+
 -- The global cooldown running now (the game's own spell for it): start,
--- duration; nil when none
+-- duration; nil when none (or secret)
 local GCD_SPELL = 61304
 local function globalCooldown()
     local get = C_Spell and C_Spell.GetSpellCooldown or GetSpellCooldown
     if not get then return nil end
     local start, duration = get(GCD_SPELL)
     if type(start) == "table" then start, duration = start.startTime, start.duration end
+    if hidden(start) or hidden(duration) then return nil end
     if type(start) == "number" and type(duration) == "number" and duration > 0 then return start, duration end
 end
 W.GlobalCooldown = globalCooldown
 
+-- A spell's cooldown as the game's own duration object, drawn by the
+-- cooldown frame itself (the global cooldown counted in): what an addon can
+-- still draw while the values are secret
+local function paintDuration(cd, e)
+    if not (e.kind == "spell" and C_Spell and C_Spell.GetSpellCooldownDuration and cd.SetCooldownFromDurationObject) then
+        return false
+    end
+    return (pcall(function() cd:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(e.id)) end))
+end
+
 -- A slot's cooldown drawn: its own, or the global cooldown when a spell's
 -- own is shorter or none (asked: the traps showed none while the game
--- refused them for it, "Le sort n'est pas encore utilisable")
+-- refused them for it, "Le sort n'est pas encore utilisable"). Its values
+-- secret (in combat): the game's duration object instead (seen in the
+-- taint log: the comparison refused at every paint, no cooldown drawn)
 local function paintCooldown(cd, e)
-    pcall(function()
+    local ok, secret = pcall(function()
         local start, duration = entryCooldown(e)
+        if hidden(start) or hidden(duration) then return true end
         if not (start and duration and duration > 0) then start, duration = nil, nil end
         if e.kind == "spell" then
             local gs, gd = globalCooldown()
@@ -1819,6 +1837,8 @@ local function paintCooldown(cd, e)
         end
         if start then cd:SetCooldown(start, duration) else cd:Clear() end
     end)
+    if ok and not secret then return end
+    if not paintDuration(cd, e) then pcall(cd.Clear, cd) end
 end
 
 -- Whether a slot can be used now: nil (yes); "mana", a spell the game says
