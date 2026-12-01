@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.28.1
+
+- **X attacks only the chosen target** (reported: X still attacked an enemy, after a fight): since
+  its latest build, the game in its gamepad mode also makes an enemy that attacks you your target,
+  and a harmful spell cast with nothing targeted picks an enemy by itself; X then attacked that
+  enemy. The option now turns those two off as well. What stays: with nothing targeted, X attacks an
+  enemy right under the dot in the middle of the screen (the game's aim, which has no setting).
+- **Spell cooldowns on the wheels in a fight**: the wheels' spell slots showed no cooldown in combat.
+  The game keeps spell cooldowns secret from addons in a fight; the wheels now draw them through the
+  game's own cooldown object, the global cooldown included.
+
 ## 1.28.0
 
 - **X attacks only the chosen target**: Home › Gamepad (off by default). In its gamepad mode, the
