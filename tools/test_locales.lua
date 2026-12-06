@@ -1,8 +1,10 @@
 -- The translations against English (Locales/enUS.lua): a text of a language
 -- keeps English's %s, %d, %% and |c...|r codes (another count would fail a
 -- format, or leave a colour open), and its lists English's shape. A text a
--- language leaves out is English: not one of its problems.
+-- language leaves out is English: not one of its problems, but of the ones
+-- translated whole (WHOLE): a key they lack is one there.
 -- Run from the addon root with Lua 5.1: luajit tools/test_locales.lua
+local WHOLE = { ruRU = true }
 local function texts(file)
     local CK = { LOCALES = {} }
     local src = assert(io.open("Locales/" .. file, "rb")):read("*a")
@@ -59,6 +61,14 @@ for _, file in ipairs(files) do
         for key, tr in pairs(translated) do
             local en = english[key]
             if en ~= nil then compare(key, en, tr) end
+        end
+        if WHOLE[LANG] then
+            for key, en in pairs(english) do
+                if translated[key] == nil then
+                    failed = failed + 1
+                    print(string.format("FAIL %s.%s: no text of its own (English: %s)", LANG, key, tostring(en)))
+                end
+            end
         end
     end
 end

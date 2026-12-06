@@ -15,11 +15,14 @@
   Russian client the game's own font, as before.
 - The panel's pages are defined once the settings are read, in the language picked
   (`CK.DefinePages`): a text read while a file loads takes its key instead.
-- Tests: `tools/test_russian.lua` (the letters, the keyboards, the suggestions, the fonts),
-  `tools/test_locales.lua` (every translation against English: its `%s`, `%d`, colour codes),
-  `tools/test_syntax.lua` (every file as the game's Lua 5.1 reads it: LuaJIT, the tests run on,
-  takes more) and `tools/test_load.lua` (the whole addon without the game, a session on every
-  client language).
+- **Quest items no longer needed** (1.28): a quest's item that its quest's text names (a letter to
+  deliver) is found with the Russian letters too. `string.lower` leaves their case, so a capital in
+  the item's name was looked for as it was in the text, and the item came out "no longer needed".
+- Tests: `tools/test_russian.lua` (the letters, the keyboards, the suggestions, the fonts, the quest
+  items), `tools/test_locales.lua` (every translation against English: its `%s`, `%d`, colour codes;
+  Russian whole: a key English has, it has), `tools/test_syntax.lua` (every file as the game's Lua 5.1
+  reads it: LuaJIT, the tests run on, takes more) and `tools/test_load.lua` (the whole addon without
+  the game: a session on every client language, a hunter's and a rogue's for the rows only they have).
 
 ## 1.28.1
 

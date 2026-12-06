@@ -665,5 +665,43 @@ check("commands and names", function()
     same("Волк,В", table.concat(E:QueryNames("В", 5), ","))
 end)
 
+---------------------------------------------------------------------------
+-- The quest items (QuestItems.lua): a quest's item is still needed while
+-- its quest's text names it, whatever the case of its letters (string.lower
+-- leaves the Russian ones: a capital in the item's name was looked for as is)
+---------------------------------------------------------------------------
+check("a quest item named in its quest's text is still needed, in Russian", function()
+    local CK = addon("ruRU")
+    CK.db = { settings = { modules = { questItems = true } } }
+    local QUESTS = { { questID = 100, title = "Письмо сержанту", text = "Отнесите это письмо сержанту Стоуну.", objectives = "" } }
+    -- The item's name, and its class (a quest item's, a trade good's)
+    local ITEMS = { [5000] = { "Письмо", 12 }, [5001] = { "Свёрток", 12 }, [6000] = { "Ткань", 7 } }
+    env.UnitGUID = function() return "Player-1" end
+    env.C_Item = {
+        GetItemInfo = function(id) return ITEMS[id] and ITEMS[id][1] or nil end,
+        GetItemInfoInstant = function(id) if ITEMS[id] then return 99000 + id, nil, nil, nil, nil, ITEMS[id][2] end end,
+    }
+    env.C_QuestLog = {
+        GetNumQuestLogEntries = function() return #QUESTS end,
+        GetInfo = function(i) return QUESTS[i] end,
+        GetQuestObjectives = function() return {} end,
+        IsQuestFlaggedCompleted = function() return false end,
+    }
+    env.GetQuestLogQuestText = function(i) return QUESTS[i].text, QUESTS[i].objectives end
+    run("QuestItems.lua", CK)
+    local QI = CK.QuestItems
+    QI.logSeen = true
+    QI:ScanNeeds()
+    local kind, _, why = QI:Explain(5000)
+    same(nil, kind)
+    same("asked by Письмо сержанту", why)
+    -- A quest item no quest asks for: as before
+    kind, _, why = QI:Explain(5001)
+    same("dropped", kind)
+    kind, _, why = QI:Explain(6000)
+    same(nil, kind)
+    same("not a quest item", why)
+end)
+
 assert(failed == 0, failed .. " Russian regression tests failed")
 print(passed .. " Russian regression tests passed")

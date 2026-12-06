@@ -199,10 +199,12 @@ function QI:ScanNeeds()
                 local id = ok and itemIDFromLink(plain(link))
                 if id then askedByID[id] = quest end
             end
-            -- Its text: the letter to deliver, the package to bring
+            -- Its text: the letter to deliver, the package to bring. (CK.Lower:
+            -- lower() leaves the Russian letters as they are, a capital in the
+            -- item's name would then be looked for in the quest's text)
             if GetQuestLogQuestText then
                 local ok, text, objectives = pcall(GetQuestLogQuestText, i)
-                if ok then questText[quest] = ((plain(text) or "") .. "\n" .. (plain(objectives) or "")):lower() end
+                if ok then questText[quest] = CK.Lower((plain(text) or "") .. "\n" .. (plain(objectives) or "")) end
             end
         end
     end
@@ -212,7 +214,7 @@ end
 local function askedNow(id, name)
     if askedByID[id] then return askedByID[id] end
     if askedByName[name] then return askedByName[name] end
-    local key = name:lower()
+    local key = CK.Lower(name)
     for quest, text in pairs(questText) do
         if text:find(key, 1, true) then return quest end
     end

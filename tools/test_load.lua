@@ -543,6 +543,7 @@ end
 
 -- What a class has of its own, its options on (before the panel walks their
 -- rows): the hunter's target timers, the rogue's poison menu and reminders
+local RUSSIAN = LOCALE == "ruRU" and not UILANG
 local function chatLines() return rawget(STUB, "ChatFrame1").messages or {} end
 local function tooltipLines()
     local t, lines = STUB.GameTooltip, {}
@@ -567,6 +568,12 @@ step("class options", function()
         CK.Reminders:Check()
         local m = chatLines()
         print("  reminders:\n      " .. tostring(m[#m - 1]) .. "\n      " .. tostring(m[#m]))
+        if RUSSIAN then
+            expect(tostring(m[#m - 1]):find("Отслеживание выключено: Поиск минералов / Поиск трав", 1, true) ~= nil,
+                "the tracking reminder said in Russian")
+            expect(tostring(m[#m]):find("Без яда: Правая рука, Левая рука", 1, true) ~= nil,
+                "the poisons reminder said in Russian")
+        end
         s.supplies.poisonMenu = true
         CK.Supplies:Refresh()
         local P = CK.Poisons

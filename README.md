@@ -989,9 +989,9 @@ Tests (Lua 5.1), from the addon root:
 ```bash
 luajit tools/test_predict.lua     # or test_upgrades, test_vibration
 luajit tools/test_russian.lua    # the Russian letters: case, keyboards, suggestions, fonts
-luajit tools/test_locales.lua    # every translation against English: its %s, %d, colour codes
+luajit tools/test_locales.lua    # every translation against English: its %s, %d, colour codes; Russian whole
 luajit tools/test_syntax.lua     # every file as the game's Lua 5.1 reads it (LuaJIT takes more)
-luajit tools/test_load.lua       # the whole addon without the game, a session per client language
+luajit tools/test_load.lua       # the whole addon without the game, a session per client language, a hunter's, a rogue's
 python3 -m unittest discover -s tools -p 'test_*.py'
 ```
 
