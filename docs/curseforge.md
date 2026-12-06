@@ -38,12 +38,9 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.25.2
-- **Replaced buttons kept in a fight after a game window** (reported): bags or loot opened before a fight and closed during it no longer give your replaced buttons back to the game until the fight ends.
-- **Paddle layers with a bar button** (reported): a paddle whose own action is a bar button (RT + D-pad...) no longer runs it in every layer; RT + paddle and LT + paddle run their own.
-- **A macro's cooldown on the extra buttons** (reported): shown, the trinket of `/use 13` included.
-- **L3 / R3 show your choice** (reported), no longer the game's function.
-- **Korean, Chinese and Russian clients** (reported): the addon writes with the game's own font, no more broken spell names.
+## What's new in 1.28.1
+- **X attacks only the chosen target**: an enemy that attacks you no longer becomes your target, and a harmful spell cast with nothing targeted no longer picks an enemy (both new in the game's latest build), so X no longer attacks them.
+- **Wheels in a fight**: your spells' cooldowns show again on the wheels during combat.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
@@ -51,12 +48,14 @@ Every feature you don't need can be turned off to save even more resources.
 - **Every free combination usable**: L3 / R3, LT + RB / RT + LB, unused trigger layers, the game's own buttons replaced if you want
 - **Extra buttons**: up to 8 more, for controllers with more buttons or touchpads (Steam Deck, Steam Controller)
 - **Bigger or smaller gamepad buttons**: the game's whole gamepad bar, every layer at once, from 70 % to 150 %
+- **Action bars 4 and 5** in the gamepad UI (option): one or both, the quest tracker moved left of them if you want
 - **Triggers: press to switch** instead of holding them (option), the bar on shown as the game's active one, every press shown on the bar
 - **Stealth, forms and stances**: your buttons and paddles follow the stance bar
 - **Profiles**: each character its own buttons, wheels and bag counters, automatically, and up to 5 sets of them, picked by hand or by your talents
 - **Chat keyboard** with smartphone-style word prediction, also in the game's fields (Auction House search...): daisywheel or split keyboard
 - **Quick phrases**: ready-made phrases sent in one press, on the channel you pick, all editable
 - **Red when out of range**: the whole spell, in the button's own shape, not just a dot
+- **X attacks only the chosen target** (option): the game no longer picks enemies for you (the one in front of you, one that attacks you, one for a spell cast with no target)
 - **No error spam** (options): the red "Not enough energy" messages hidden, their voice silenced, or both, the useful ones kept
 - **Highest ranks in one press**: a button in the spellbook puts every lower rank you placed at the highest rank you know, bars, buttons and wheels of all your profiles
 - **Healer/Buff mode**: one button, a heal or a buff on anyone in your party, picked with the right stick like the hunter's aspects, your target kept, each member's health as a ring around their portrait and in %
@@ -67,13 +66,15 @@ Every feature you don't need can be turned off to save even more resources.
 - **Let go of the stick to use** (option): push the right stick toward an item and let it go, no A needed
 - **Wheels that fit**: as many sections as items
 - **Stay seated while eating or bandaging**: a nudged stick no longer wastes the meal, the camera still turns
-- **Quest items** marked in your bags, quest links in the chat
+- **Quest items** marked in your bags, and the ones no quest needs any more (to destroy or to bank), quest links in the chat
 - **Quest mobs**: a skull and what is left (3/10) beside the health bar of the mobs your quests need, items they drop included
 - **Vibrations** on the events you pick
-- **Bag counters** (arrows, soul shards, reagents, bag space…) that glow when you run low
+- **Bag counters** (arrows, soul shards, reagents, bag space…) that glow when you run low, and a **poison menu** for rogues: a poison, a weapon, applied
+- **Reminders**: ore and herb tracking or poisons forgotten, said at the top of the screen
+- **Hawk timers** for hunters: your hawks' countdown on your target's nameplate, as the game's icons or as bars
 - **Better items**: highlights upgrade items in your bags
 - **At merchants**: auto-sell junk and auto-repair
-- **Auction house prices**: scan the whole auction house in one press, then every item tooltip tells its lowest price, its usual price over 14 days, the merchant's, what disenchanting it gives and is worth, and whether to sell it there, to the merchant or disenchant it; a mark on each item of your bags telling where it sells best, the auction house ones posted one press each
+- **Auction house prices**: scan the whole auction house in one press, then every item tooltip tells its lowest price, its usual price over 14 days, the merchant's, what disenchanting it gives and is worth, and whether to sell it there, to the merchant or disenchant it; a mark on each item of your bags telling where it sells best, the auction house ones posted one press each; each recipe's profit in the professions window
 - **OLED burn-in prevention** for the centre dot
 - **Xbox / PlayStation (DualSense) / Nintendo Switch** button icons, in the addon and in the game's own interface (or Auto: your controller's)
 - **Configuration panel** driven entirely with the gamepad (RB + D-pad down)
@@ -226,6 +227,21 @@ powders, candles, symbols, seeds, poisons…) and any item you add from your bag
 threshold it glows, stronger and redder down to the critical one; thresholds are yours to set.
 Place the bar anywhere (mouse or D-pad), lock it; it keeps its place from the game's gamepad bar and takes its size, the same on every screen; a click opens your bags. The count sits on a pill:
 dark above the low threshold, orange at low, red at critical.
+For rogues, the **poison menu** (option): the poison counters become one button. A click lists your
+poisons, a click on one shows your two weapons, a click on a weapon applies it; a right click opens
+the bags. It works in combat.
+
+**Hawk timers (hunters)**
+Your hawks (one or two at once) on the nameplate over your target, with their time left: the game's
+own hawk icon with its countdown, at the right of the target's level (the icons under your pet's
+frame stay), or a bar like the nameplate's cast bar for each hawk, under it, its thickness and gap
+yours to set. Enemy nameplates must be shown.
+
+**Reminders**
+An alert when you forget something: your ore or herb tracking (with Mining or Herbalism, no tracking
+on), or your poisons (rogues: poisons in your bags, a weapon without). A gold message at the top of
+the screen, a sound and a vibration, again every 2 minutes; never in combat, dead, on a flight or
+resting: it comes as you leave the city.
 
 **Vibrations**
 The controller vibrates on the game events you choose: combat (death, interrupted, loss of control,
@@ -311,6 +327,22 @@ Turn it on in Home › Gamepad: when the target is out of range (too far, or too
 shots), the whole spell turns red, in the button's own shape, on the gamepad bar and on the extra
 buttons, instead of the game's small red dot only.
 
+**X attacks only the chosen target**
+In its gamepad mode, the game picks enemies for you. With nothing targeted, its X targets the enemy in
+front of you and attacks it; an enemy that attacks you becomes your target; a harmful spell cast with
+nothing targeted takes an enemy by itself. Turn on Home › Gamepad › X attacks only the chosen
+target: all three are off, X then attacks only a target you chose yourself (RB), and still talks to
+NPCs, loots and gathers. The game's aim stays: with nothing targeted, X attacks an enemy right under
+the dot in the middle of the screen. Turned off, the game's way comes back.
+
+**Action bars 4 and 5**
+The game hides its bars 2 to 8 in its gamepad UI. Home › Gamepad › Side bars brings back none, bar 4,
+or bars 4 and 5, on the right edge where the game puts them with keyboard and mouse. The game's own
+slots for them (the same as with keyboard and mouse), its key bindings (Key Bindings › Action Bar 4 /
+5, for a keyboard next to the controller) and a mouse click; drag and drop out of combat. Options:
+**Move the quest tracker** left of them (off by default: it stays where the game puts it) and **Hide
+empty buttons**. A spell group (flyout) in one of their slots does nothing, and open bags go over them.
+
 **No error spam**
 Two options in Comfort › Errors, for when a key can't act (Not enough energy, Ability is not ready
 yet, Out of range…): **Hide the red messages** at the top of the screen, and **Silence the error
@@ -334,6 +366,11 @@ every 5 minutes, or hide it.
 The items a quest asks to collect (cloth, ore, meat…), which the game does not mark, get the game's
 own quest item border in orange in your bags, and an orange "Quest item (quest name): do not sell"
 line in their tooltip. A warning with a Buyback reminder if you sell one anyway.
+**Mark the ones no longer needed** (Comfort › Quest items, off by default): the game's quest items no
+quest of your log needs any more get a red cross when their quest was turned in (destroy them), or the
+bank's icon when it was abandoned or isn't known (keep them in the bank in case you take the quest
+again); their tooltip names the quest. The cloth or meat a quest asked for is never marked.
+`/ec questitems` lists the quest items of your bags with the reason.
 Beside the health bar of a mob your quests need, a skull and what is left to do: 3/10 (to kill, or
 an item it drops), 3/10 · 1/8 for two quests; nothing once done. Enemy nameplates must be shown.
 
@@ -438,6 +475,7 @@ Install with the CurseForge app, or extract the zip into
 - `/ec profile`: this character's settings, and what each character holds
 - `/ec profile <name>`: put that profile of this character in use
 - `/ec ranks`: your spells at the highest rank you know (also a button in the spellbook)
+- `/ec questitems`: the quest items of your bags, still needed or not, and why
 - `/ec help`: all commands
 - Options: RB + D-pad down, `/ec config`, or *Escape > Options > AddOns > Easy Controller - Forever*
 

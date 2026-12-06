@@ -298,6 +298,15 @@ from button to button, up to the layers, down to the actions under the controlle
   game's slots, on the free buttons, on the paddles and in your wheels stays.
 - `/ec binds` lists the replaced keys and what each one runs right now.
 
+### Other addons' keys
+
+A key another addon binds for itself (reported: Forever Fishing's X while its fishing bar is open;
+the D-pad in another addon's settings window) is left to it until it unbinds it, then yours again.
+Easy Controller set its keys back as soon as anything replaced them, as it must after the game's own
+gamepad windows: the other addon's key came back to it at once (with only Nothing on LT + X, X
+became the addon's). The other layers of that button stay yours (LT + X still does nothing). Another
+addon is told from the game's by the code that binds; `/ec binds` lists the keys held that way.
+
 ### Stealth, forms and stances
 
 In stealth, a druid form or a warrior stance, the game's **stance bar** takes the place of one of the
@@ -448,6 +457,37 @@ Home › Gamepad › Red when out of range: the whole spell turns red on the gam
 extra buttons when the target is out of range (too far, or too close for a hunter's shots), instead of
 the game's small red dot only.
 
+### X attacks only the chosen target
+
+In its gamepad mode, the game picks enemies for you. With nothing targeted, its X targets the enemy in
+front of you and attacks it (the game's enemy soft targeting). An enemy that attacks you becomes your
+target, and a harmful spell cast with nothing targeted takes an enemy by itself. Home › Gamepad › **X
+attacks only the chosen target** (off by default) turns all three off: X then attacks only a target you
+chose yourself (RB). X still talks to NPCs, loots and gathers. The game's aim stays: with nothing
+targeted, X attacks an enemy right under the dot in the middle of the screen. Turned off, the game's own
+behaviour comes back.
+
+### Action bars 4 and 5
+
+The game hides its action bars 2 to 8 in its gamepad UI. Home › Gamepad › **Side bars** brings two of
+them back (1.26.0): none, bar 4, or bars 4 and 5, on the right edge where the game puts them with
+keyboard and mouse, scaled to fit under the minimap. They are the addon's, made of the game's own
+pieces: its slots for bars 4 and 5 (kept on its servers, the same as with keyboard and mouse), its
+buttons, its key bindings (Key Bindings › Action Bar 4 / 5, for a keyboard next to the controller) and
+a mouse click. Drag and drop works out of combat, with the game's lock (Options › Action Bars) and its
+modifier to pick one up anyway; tooltips, cooldowns, range and charges show as on its bars.
+
+- **Move the quest tracker** (off by default): the tracker, and what the game stacks with it on the
+  right, goes left of the bars, as the game does for its own. Unticked, it stays where the game puts
+  it and the addon never touches it. In a fight: once it ends.
+- **Hide empty buttons**: only the slots with an action, all of them while you carry a spell or an
+  item to drop (as the game's Always Show Buttons turned off). A slot filled in a fight shows once it
+  ends.
+
+The game's boxes in Options › Action Bars stay its own, for its keyboard and mouse UI. A spell group
+(flyout) in one of these slots does nothing: the game refuses to open it from an addon's button. Open
+bags go over the bars (the game moves them for its own bars only).
+
 ### Error messages
 
 Comfort › Errors, two options apart (off until you turn them on; asked), for each press of a key that
@@ -461,6 +501,19 @@ the voice alone silenced, the message shows as the game shows it. The ones that 
 whole, text and voice: bags full, quest log full, pet dead, not enough money, the auction house, the
 mail, a trade, loot, pick pocketing. The yellow messages (quest progress) don't change. 1.24's single
 option turns on both.
+
+### Reminders
+
+Comfort › Reminders, two options (off by default; asked):
+
+- **Ore and herb tracking**: you know Find Minerals or Find Herbs and no tracking is on. Another
+  tracking spell on (Find Treasure, Track Beasts...) is your choice: nothing is said.
+- **Poisons on the weapons** (rogues): you carry poisons and a weapon has none; the alert names the
+  hand.
+
+The alert: a gold message at the top of the screen, a sound and the **Reminder** vibration
+(Comfort › Vibrations), in the chat the first time; again every 2 minutes while it is forgotten.
+Never while dead, in combat, on a flight or resting (a city, an inn): it comes as you leave.
 
 ## Vibrations
 
@@ -500,6 +553,33 @@ before):
 - shown **with the game's gamepad UI** only (1.22, reported: it stayed on screen with the gamepad UI
   turned off), and with its bar (hidden in its Edit Mode); the extra buttons too;
 - low supplies and little room left can vibrate (Comfort › Vibrations).
+- **Poison menu** (rogues; Comfort › Bag counters › Poison menu, off by default): the poison
+  counters become one button, with the look of the poison closest to running out. A left click opens
+  the list of every poison carried, a click on a poison shows your two weapons (right hand, left
+  hand; the left one only when it holds a weapon), with the time left on their poison, and a click on
+  a weapon applies it (the game's own item use, then the weapon slot, in one click; it asks before
+  replacing a poison). A right click opens the bags. It works in combat; the list changes once out
+  of combat.
+
+## Hawk timers
+
+Comfort › Target timers (hunters only, off by default; asked): your hawks summoned (one or two at
+once, the game's totem slots) on the nameplate over your target, with their time left. The game's
+own round icons under your pet's frame stay as they are. Enemy nameplates must be shown. Two
+displays:
+
+- **Hawk icons** (the default): the game's hawk icon copied (its round icon, its ring, the countdown
+  under it in its font, written by the game itself), at the right of the target's level box, side by
+  side; as big on the screen as the game's, whatever the nameplate's scale. The turning shade of the
+  game's icon can't be copied: the game keeps that function to itself.
+- **Bars**: a copy of the nameplate's cast bar for each hawk, under the cast bar: its background, a
+  blue fill emptying from right to left, its spark, its frame; the hawk's icon and name and the
+  countdown in or under the bar as your nameplates show a cast's name. **Bar thickness** (by default
+  the cast bar's own) and the **gap under the cast bar** (negative: up toward the health bar) in
+  pixels.
+
+In combat the game hides the hawks' values from addons: their timers and icons go straight to the
+game's own widgets, and an empty slot never shows. `/ec timers` tells what the game gives.
 
 ## Consumables wheel
 
@@ -639,6 +719,22 @@ names the quest. In the bags they get the border the game puts on its own quest 
 merchant shows a warning with a reminder of the Buyback tab; with the gamepad bag tooltips turned
 off, selecting one at a merchant warns too.
 
+**No longer needed** (asked; off by default, Comfort › Quest items): the game's own quest items
+(not the cloth or meat a quest asked for, ordinary goods once it is done) that no quest of your log
+needs any more get a mark at the top right of their bag slot, and their tooltip says why:
+
+- a **red cross** when their quest was turned in, or when they start a quest you already did: you
+  can destroy them;
+- the **bank's icon** when their quest was abandoned, or when no quest of your log asks for them and
+  none ever did as far as the addon knows: keep them in the bank in case you take the quest again.
+
+Still needed while a quest of your log asks for one: an item to collect (by its name), the item the
+quest gives you to use, its name in the quest's text (a letter to deliver), the quests it was seen
+with. The addon notes for each character which quests asked for which items, the items that came
+into the bags as a quest was taken (the ones it gives you) and the quests turned in: items from
+before it was installed only know your current quest log. `/ec questitems` lists the quest items of
+your bags, each with its verdict and why.
+
 **Quest mobs** (on with the module; asked): beside the health bar of a mob one of your quests needs,
 a skull and what is left: **3/10** (to kill, or an item it drops), **3/10 · 1/8** when it counts for
 two quests, the skull alone for a single one; nothing once done. The game says it itself: its data
@@ -725,6 +821,13 @@ Comfort › Auction house (off until you turn it on; asked):
   tells where it is (*Post 3/12: 2s each*), its tooltip which item.
 - The game gives no answer in a minute (asked too soon): said in the chat. The window closed during
   the scan or the posting: stopped, nothing kept from the scan.
+- **Profit in the professions window** (asked; off by default): next to each recipe you know, what
+  crafting it to sell brings with everything bought: the item sold 1 copper under its lowest price
+  (Post all's rule), less the cut and the deposit, less every reagent at the merchant's price when one
+  sells it (noted at his window, for every character of the account), else at the auction house's
+  lowest. The reagents in your bags are counted as bought too: farmed ones are pure gain. Green, red
+  for a loss, "?" when a price is missing. The crafted item's tooltip (the recipe's big icon) gives
+  the details. Not for enchantments nor items bound when picked up.
 
 ## Prediction
 
@@ -803,7 +906,9 @@ In the configuration panel (RB + D-pad down, `/ec config`):
 | `/ec wheel` | what the consumables wheel holds, and why an item is not in it; the party wheel's last presses |
 | `/ec phrases` | the quick phrases window |
 | `/ec profile [name]` | this character's settings and the others'; with a name, put that profile in use |
-| `/ec binds` | the game's buttons replaced, and what each key runs now |
+| `/ec binds` | the game's buttons replaced, what each key runs now, and the keys another addon holds |
+| `/ec timers` | the hawk timers: the nameplate's cast bar style, the totem slots as the game gives them |
+| `/ec questitems` | the quest items of your bags: needed or not any more, and why |
 | `/ec ranks` | your spells at the highest rank you know (also a button at the bottom of the spellbook) |
 | `/ec glyphs` | list the game's gamepad button icons |
 | `/ec debug` | print received buttons and sticks |

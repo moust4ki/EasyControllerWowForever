@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.26.0
+## 1.29.0
 
 - **Russian** (asked): the addon in Russian on a Russian client, and on any other by picking the
   language (Home › Look › Language, or `/ec ui ru`: it comes with the next loading of the interface,
@@ -20,6 +20,97 @@
   `tools/test_syntax.lua` (every file as the game's Lua 5.1 reads it: LuaJIT, the tests run on,
   takes more) and `tools/test_load.lua` (the whole addon without the game, a session on every
   client language).
+
+## 1.28.1
+
+- **X attacks only the chosen target** (reported: X still attacked an enemy, after a fight): since
+  its latest build, the game in its gamepad mode also makes an enemy that attacks you your target,
+  and a harmful spell cast with nothing targeted picks an enemy by itself; X then attacked that
+  enemy. The option now turns those two off as well. What stays: with nothing targeted, X attacks an
+  enemy right under the dot in the middle of the screen (the game's aim, which has no setting).
+- **Spell cooldowns on the wheels in a fight**: the wheels' spell slots showed no cooldown in combat.
+  The game keeps spell cooldowns secret from addons in a fight; the wheels now draw them through the
+  game's own cooldown object, the global cooldown included.
+
+## 1.28.0
+
+- **X attacks only the chosen target**: Home › Gamepad (off by default). In its gamepad mode, the
+  game's X with nothing targeted targets the enemy in front of you and attacks it (its enemy soft
+  targeting). Turned on, that soft targeting is off: X attacks only a target you chose yourself
+  (RB), and still talks to NPCs, loots and gathers. Your spells no longer go to an enemy you haven't
+  chosen either. The game turns its soft targeting on again at each switch to the gamepad: the addon
+  turns it off again after it, once each time. Turned off, the game's way comes back.
+- **Quest items no longer needed**: Comfort › Quest items › Mark the ones no longer needed (off by
+  default). The game's quest items that no quest of your log needs any more get a mark at the top
+  right of their bag slot:
+  - a **red cross** when their quest was turned in, or when they start a quest you already did:
+    destroy them;
+  - the **bank's icon** when their quest was abandoned, or isn't known: keep them in the bank in case
+    you take the quest again.
+
+  Their tooltip names the quest instead of "do not sell", and the sell warning leaves them alone. The
+  cloth or meat a quest asked for is never marked. Still needed while a quest of your log asks for
+  one: an item to collect, the item the quest gives you to use, its name in the quest's text (a
+  letter to deliver). The addon notes for each character which quests asked for which items, the
+  items a quest gave you as you took it and the quests turned in; items from before only know your
+  current quest log, so they get the bank's icon, never the cross. `/ec questitems` lists each quest
+  item of your bags with its verdict and why.
+
+## 1.27.0
+
+- **Hawk timers (hunters)**: Comfort › Target timers. Your hawks (one or two at once) on the
+  nameplate over your target, with their time left:
+  - **Hawk icons** (the default): the game's own hawk icon, the same as under your pet's frame, with
+    its countdown under it, at the right of the target's level; as big on the screen as the game's.
+    The game keeps the turning shade of its icon to itself, so only the countdown counts down.
+  - **Bars**: a bar like the nameplate's cast bar for each hawk, under the cast bar, with the hawk's
+    name and countdown; its thickness (by default the cast bar's own) and its gap under the cast bar
+    are yours to set.
+
+  The icons under your pet's frame stay as they are. Enemy nameplates must be shown.
+- **Poison menu (rogues)**: Comfort › Bag counters › Poison menu (off by default). Your poison
+  counters become one button: a click lists every poison you carry, a click on one shows your two
+  weapons, a click on a weapon applies it. A right click opens the bags. It works in combat; the list
+  of poisons changes once out of combat.
+- **Reminders**: Comfort › Reminders, two options (off by default):
+  - **Ore and herb tracking**: with Mining or Herbalism, an alert when no tracking is on (another one
+    on, Find Treasure..., is your choice: nothing said);
+  - **Poisons on the weapons** (rogues): an alert when you carry poisons and a weapon has none.
+
+  The alert is a gold message at the top of the screen, a sound and the new **Reminder** vibration,
+  in the chat the first time, then every 2 minutes while it lasts. Never while dead, in combat, on a
+  flight or resting (a city, an inn): it comes as you leave.
+- **Profit in the professions window**: Comfort › Auction house (off by default). Next to each
+  recipe you know, what crafting it to sell brings with every reagent counted as bought (at the
+  merchant's price when one sells it, else the auction house's lowest), the item sold 1 copper under
+  the lowest, less the cut and the deposit. Red for a loss, "?" when a price is missing; the crafted
+  item's tooltip gives the details. The merchants' prices are noted at their window.
+- **Other addons' keys left to them** (reported, Forever Fishing): a key another addon takes for
+  itself (Forever Fishing's X while its fishing bar is open, the D-pad in another addon's window) is
+  left to it until it gives it back. Easy Controller took it back at once, even with only Nothing
+  set on LT + X. The other layers of that button stay yours; `/ec binds` lists the keys held by
+  another addon.
+
+## 1.26.0
+
+- **Action bars 4 and 5 in the gamepad UI**: Home › Gamepad › Side bars, none, bar 4, or bars 4
+  and 5, on the right edge where the game puts them with keyboard and mouse (scaled to fit under the
+  minimap). The game hides its bars 2 to 8 in its gamepad UI; these two are the addon's, made of the
+  game's own pieces: its slots for those bars (kept on its servers, the same as with keyboard and
+  mouse), its buttons, its key bindings (Key Bindings › Action Bar 4 / 5, for a keyboard next to the
+  controller) and a mouse click. Drag and drop out of combat, with the game's lock, tooltips,
+  cooldowns, range and charges as on its bars. Two options under it:
+  - **Move the quest tracker** (off by default): the tracker goes left of the bars, as the game does
+    for its own; unticked, it stays where the game puts it and the addon never touches it.
+  - **Hide empty buttons**: only the slots with an action, all of them while you carry a spell or an
+    item to drop.
+
+  The game's boxes in Options › Action Bars stay its own, for its keyboard and mouse UI. A spell
+  group (flyout) in one of these slots does nothing (the game would refuse to open it from an
+  addon's button), and open bags go over the bars (the game moves them for its own bars only).
+- **A wider watch for "blocked" errors**: the chat now also says once if the window with the
+  gamepad's focus is ever marked by an addon (seen once after opening the map), the details kept for
+  a bug report.
 
 ## 1.25.2
 

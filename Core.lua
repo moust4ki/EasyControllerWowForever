@@ -151,24 +151,37 @@ local DEFAULTS = {
     features = {
         drafts = true, linkCapture = true,
         questTooltip = true, questGlow = true, questSellAlert = true, questHoverAlert = true,
+        -- Quest items no quest needs any more: marked in the bags (QuestItems.lua)
+        questDone = false,
         -- Quest mobs: the count beside their health bar (QuestPlates.lua)
         questPlates = true,
         extraDisplay = true, showSticks = true, configShortcut = true,
         -- Out of range: the whole spell in red on the gamepad bar (Range.lua)
         rangeTint = false,
+        -- X attacks only the chosen target: the game's enemy soft targeting
+        -- off in its gamepad mode (SoftTarget.lua)
+        noSoftEnemy = false,
         -- A trigger pressed alone switches its bar (Toggle.lua); back to the
         -- top bar when leaving combat
         triggerToggle = false, toggleCombatRelease = true,
         -- The game's red messages at a key press: their text hidden, their
         -- voice silenced, the useful ones kept (QuietErrors.lua)
         hideErrorText = false, muteErrorVoice = false,
+        -- The game's action bars 4 and 5 in its gamepad UI (SideBars.lua):
+        -- how many (0 none, 1 bar 4, 2 bars 4 and 5)
+        sideBars = 0,
+        -- The quest tracker moved left of them
+        sideBarsTracker = false,
+        -- Their empty buttons hidden (shown while an action is carried)
+        sideBarsHideEmpty = false,
     },
     -- Vibrations: one switch and intensity, then each event { on, pattern }
     -- (Vibration.lua fills the events)
     vibration = { enabled = true, intensity = 0.6, events = {} },
     -- Supplies: the buttons' bar (pos = { point, x, y }, size 1-3), each
-    -- resource { on, low, critical } and the items added
-    supplies = { enabled = true, locked = true, layout = "right", size = 2, list = {}, custom = {} },
+    -- resource { on, low, critical } and the items added. poisonMenu: a
+    -- rogue's poisons as one button, their menu (Poisons.lua)
+    supplies = { enabled = true, locked = true, layout = "right", size = 2, list = {}, custom = {}, poisonMenu = false },
     -- Consumables wheel: its kinds, and the variants beside the best of each
     wheel = {
         enabled = true, variants = true, locked = true,
@@ -225,8 +238,13 @@ local DEFAULTS = {
     reticle = { mode = "game", color = 1 },
     -- Auction house prices (AuctionPrices.lua): off unless turned on; the
     -- gold coin in the bags on the items better sold there. The prices
-    -- themselves: ControllerKeyboardPrices, for every character
-    auction = { enabled = false, marks = true, ignored = {}, disenchant = true },
+    -- themselves: ControllerKeyboardPrices, for every character. crafts:
+    -- each recipe's profit in the professions window (CraftProfit.lua)
+    auction = { enabled = false, marks = true, ignored = {}, disenchant = true, crafts = false },
+    -- Reminders (Reminders.lua): the gathering tracking, a rogue's poisons
+    reminders = { tracking = false, poisons = false },
+    -- Hunters: their effects on the target, timed (TargetTimers.lua)
+    targetTimers = { enabled = false, display = "icons", thickness = 0, spacing = 2 },
     gameGlyphs = true,
     debug = false,
 }

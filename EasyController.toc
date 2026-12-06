@@ -5,7 +5,7 @@
 ## Notes-frFR: Le jeu à la manette simplifié sur WoW Forever : clavier de chat avec prédiction, mappage manette et palettes arrière, roues, objets de quête, meilleurs objets.
 ## Notes-ruRU: Играть на геймпаде в WoW Forever стало проще: чат-клавиатура с подсказками, переназначение кнопок и задние захваты, колёса, предметы для заданий, лучшие предметы.
 ## Author: moust4ki
-## Version: 1.26.0
+## Version: 1.29.0
 ## SavedVariables: ControllerKeyboardDB, ControllerKeyboardPrices
 ## X-Website: https://github.com/moust4ki/EasyControllerWowForever
 ## X-Curse-Project-ID: 1712492
@@ -30,6 +30,7 @@ Predict.lua
 Glyphs.lua
 Reticle.lua
 Range.lua
+SoftTarget.lua
 QuietErrors.lua
 Message.lua
 UI.lua
@@ -47,9 +48,14 @@ Mapping.lua
 Toggle.lua
 Vibration.lua
 Supplies.lua
+Poisons.lua
+Reminders.lua
+TargetTimers.lua
+SideBars.lua
 Upgrades.lua
 Automation.lua
 AuctionPrices.lua
+CraftProfit.lua
 ConsumableWheel.lua
 ConfigKit.lua
 Phrases.lua

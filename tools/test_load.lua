@@ -7,20 +7,25 @@
 -- the stand-in is not one (it answers nothing).
 --
 -- Run from the addon root with Lua 5.1. Alone: every client language, then
--- Russian picked on another client:
+-- Russian picked on another client, then the classes whose rows only they
+-- have in the panel (the hunter's target timers, the rogue's poisons):
 --     luajit tools/test_load.lua
--- One session (the client's language, the one picked, the addon's folder):
+-- One session (the client's language, the one picked, the addon's folder, the
+-- class):
 --     luajit tools/test_load.lua ruRU
 --     luajit tools/test_load.lua enUS ruRU
+--     luajit tools/test_load.lua ruRU - . HUNTER
 local LOCALE, UILANG = arg[1] or "ruRU", arg[2] ~= "-" and arg[2] or nil
 local ROOT = arg[3] or "."
+local CLASS = arg[4]
+local SESSIONS = { "ruRU", "enUS ruRU", "frFR", "deDE", "esES", "itIT", "enUS", "ruRU - . HUNTER", "ruRU - . ROGUE" }
 if not arg[1] then
     -- Every session in turn, each in a Lua of its own (a loading is a loading)
     local failed = 0
-    for _, case in ipairs({ "ruRU", "enUS ruRU", "frFR", "deDE", "esES", "itIT", "enUS" }) do
+    for _, case in ipairs(SESSIONS) do
         if os.execute(string.format('"%s" "%s" %s', arg[-1], arg[0], case)) ~= 0 then failed = failed + 1 end
     end
-    print(failed == 0 and "All 7 sessions passed" or failed .. " session(s) failed")
+    print(failed == 0 and "All " .. #SESSIONS .. " sessions passed" or failed .. " session(s) failed")
     os.exit(failed == 0 and 0 or 1)
 end
 local errors, unknown = {}, {}
@@ -56,7 +61,7 @@ for name in ([[SetPoint ClearAllPoints SetAlpha SetVertexColor SetShadowColor Se
     SetIsPassword SetMultiLine SetNumeric SetNumber SetEnabled SetDisabled SetShown LockHighlight UnlockHighlight
     RegisterUnitWatch UnregisterUnitWatch RegisterForDrag SetAllPoints FitToFrameInBounds AddMaskTexture RemoveMaskTexture AddFontString SetFontString
     SetScrollChild SetVerticalScroll SetHorizontalScroll SetInventoryItem SetAction SetSpell SetMacroItem SetMacroSpell
-    SetPadding HideTooltip ShowTooltip]]):gmatch("%S+") do NOOP[name] = true end
+    SetPadding HideTooltip ShowTooltip Clear]]):gmatch("%S+") do NOOP[name] = true end
 
 local ALL = {}
 local function new(kind, name, parent)
@@ -226,12 +231,25 @@ STUB.strsplit = function(sep, text)
     for piece in (text .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = piece end
     return unpack(out)
 end
+-- The game's button of an action bar (ActionButtonTemplate): what the game's
+-- template makes in it, the addon's bars read and write (SideBars.lua)
+local function actionButton(b)
+    b.icon = new("Texture", nil, b)
+    b.HotKey, b.Count, b.Name = new("FontString", nil, b), new("FontString", nil, b), new("FontString", nil, b)
+    b.cooldown, b.chargeCooldown, b.lossOfControlCooldown = new("Cooldown", nil, b), new("Cooldown", nil, b), new("Cooldown", nil, b)
+    b.Flash, b.Border, b.LockedIcon = new("Texture", nil, b), new("Texture", nil, b), new("Texture", nil, b)
+    return b
+end
 STUB.CreateFrame = function(kind, name, parent, template)
     local f = new(kind, name, parent)
     if name then rawset(STUB, name, f) end
     if kind == "EditBox" then editBoxes[#editBoxes + 1] = f end
+    if template and tostring(template):find("ActionButtonTemplate", 1, true) then actionButton(f) end
     return f
 end
+-- A bar shown or hidden by the game's state (its own bars' visibility): kept
+STUB.RegisterStateDriver = function(frame, kind, value) frame.drivers = frame.drivers or {}; frame.drivers[kind] = value end
+STUB.UnregisterStateDriver = function(frame, kind) if frame.drivers then frame.drivers[kind] = nil end end
 STUB.UIParent = new("Frame", "UIParent")
 STUB.GameTooltip = new("GameTooltip", "GameTooltip")
 STUB.ItemRefTooltip = new("GameTooltip", "ItemRefTooltip")
@@ -258,13 +276,18 @@ STUB.C_Timer = {
     NewTicker = function() return new("Ticker") end,
 }
 local namespaces = {}
+-- (the rogue's session: poisons in the bags, the gathering trackings known
+-- and none on: the poison menu, the reminders have something to say)
+local CARRIED = { [8928] = 5, [6947] = 3 }
+local TRACKING = { { name = "Поиск минералов", spellID = 2580, active = false },
+    { name = "Поиск трав", spellID = 2383, active = false } }
 local function ns(name)
     if namespaces[name] then return namespaces[name] end
     local t = setmetatable({}, { __index = function(_, fn)
         if fn == "GetItemNameByID" then return function(id) return "Предмет " .. id end end
         if fn == "GetSpellName" then return function(id) return "Заклинание " .. id end end
         if fn == "GetSpellInfo" then return function(id) return "Заклинание " .. id end end
-        if fn == "GetItemCount" then return function() return 0 end end
+        if fn == "GetItemCount" then return function(id) return CLASS == "ROGUE" and CARRIED[id] or 0 end end
         if fn == "GetContainerNumSlots" then return function() return 0 end end
         if fn == "GetContainerItemID" then return nil end
         if fn == "GetContainerNumFreeSlots" then return function() return 0, 0 end end
@@ -288,6 +311,8 @@ local function ns(name)
         if fn == "IsEquippableItem" then return function() return false end end
         if fn == "GetItemIconByID" then return nil end
         if fn == "GetNumFreeBagSlots" then return function() return 0 end end
+        if fn == "GetNumTrackingTypes" then return function() return #TRACKING end end
+        if fn == "GetTrackingInfo" then return function(i) return TRACKING[i] end end
         return function() return nil end
     end })
     namespaces[name] = t
@@ -297,6 +322,7 @@ STUB.C_Item = ns("C_Item")
 STUB.C_Spell = ns("C_Spell")
 STUB.C_Container = ns("C_Container")
 STUB.C_QuestLog = ns("C_QuestLog")
+STUB.C_Minimap = ns("C_Minimap")
 STUB.C_GamePad = ns("C_GamePad")
 STUB.C_Texture = ns("C_Texture")
 STUB.C_FriendList = ns("C_FriendList")
@@ -324,7 +350,10 @@ NILS.GameTooltip, NILS.ItemRefTooltip, NILS.UIErrorsFrame = nil, nil, nil
 local API = {}
 for name in ([[Ambiguate BNet_GetBNetIDAccount BreakUpLargeNumbers CanDualWield CanGuildBankRepair CanMerchantRepair ClearCursor ClearOverrideBindings CreateCatmullRomSpline CreateColor GetActionBarPage GetActionInfo GetActionText GetActionTexture GetBinding GetBindingAction GetBindingName GetBindingText GetBonusBarOffset GetBuybackItemLink GetCVar GetCVarBool GetChannelName GetCurrentKeyBoardFocus GetCursorInfo GetCursorPosition GetFlyoutInfo GetGamePadState GetGuildBankMoney GetGuildBankWithdrawMoney GetGuildRosterInfo GetInventoryItemCount GetInventoryItemDurability GetInventoryItemID GetInventoryItemLink GetInventoryItemTexture GetItemCount GetItemInfo GetItemInfoInstant GetLocale GetMacroIndexByName GetMacroInfo GetMacroItem GetMacroSpell GetModifiedClick GetMoney GetMoneyString GetMouseFoci GetMouseFocus GetNumBindings GetNumBuybackItems GetNumGroupMembers GetNumGuildMembers GetNumMacros GetNumPartyMembers GetNumQuestLogEntries GetNumRaidMembers GetNumShapeshiftForms GetNumTalentTabs GetQuestLink GetQuestLogTitle GetRepairAllCost GetServerTime GetSpellInfo GetSpellTexture GetTalentTabInfo GetTime GetTimePrecise HasAction InCombatLockdown InterfaceOptions_AddCategory IsAltKeyDown IsControlKeyDown IsInGroup IsInGuild IsInRaid IsKeyDown IsModifiedClick IsMouseButtonDown IsPlayerSpell IsShiftKeyDown IsSpellKnown PickupAction PickupMacro PlaceAction PlayerCanAssist PlayerCanAttack RepairAllItems SecureHandlerExecute SecureHandlerSetFrameRef SecureHandlerWrapScript SetCVar SetOverrideBinding SetOverrideBindingClick SetPortraitTexture UIFrameFadeIn UnitAffectingCombat UnitChannelInfo UnitClass UnitExists UnitFactionGroup UnitGUID UnitHealth UnitHealthMax UnitHealthPercent UnitInRange UnitIsConnected UnitIsDead UnitIsDeadOrGhost UnitLevel UnitName UnitThreatSituation date debugstack hooksecurefunc issecretvalue issecurevariable strcmputf8i strlenutf8i strfind strsplit strsub wipe format gsub geterrorhandler min find]]):gmatch("%S+") do API[name] = true end
 NILS.C_SpellBook = true
-function STUB.UnitClass() return "Воин", "WARRIOR" end
+local CLASSES = { WARRIOR = "Воин", HUNTER = "Охотник", ROGUE = "Разбойник" }
+function STUB.UnitClass() return CLASSES[CLASS or "WARRIOR"], CLASS or "WARRIOR" end
+-- (no poison on a weapon)
+STUB.GetWeaponEnchantInfo = function() return false, 0, false, 0, false, 0 end
 function STUB.UnitFactionGroup() return "Alliance" end
 function STUB.UnitHealth() return 100 end
 function STUB.UnitHealthMax() return 100 end
@@ -431,7 +460,8 @@ local function dump()
 earlyCount = #errors
     early()
     local L = CK.L
-    print(string.format("== %s%s: locale in use %s, language %s, layout %s, font %s, Cyrillic %s", LOCALE, UILANG and " + " .. UILANG or "",
+    print(string.format("== %s%s: locale in use %s, language %s, layout %s, font %s, Cyrillic %s", LOCALE,
+        (UILANG and " + " .. UILANG or "") .. (CLASS and " " .. CLASS or ""),
         tostring(CK.locale), tostring(CK.db.settings.lang), tostring(CK.db.settings.kbLayout), tostring(CK:GetFontPath()),
         tostring(CK:Cyrillic())))
     print("texts: SEND=" .. L.SEND .. " | TAB_HOME=" .. L.TAB_HOME .. " | METHOD_STICK=" .. L.METHOD_STICK)
@@ -510,6 +540,48 @@ for _, method in ipairs({ "wheel", "stick" }) do
         ck:ToggleSymbols(); ck:ToggleSymbols()
     end)
 end
+
+-- What a class has of its own, its options on (before the panel walks their
+-- rows): the hunter's target timers, the rogue's poison menu and reminders
+local function chatLines() return rawget(STUB, "ChatFrame1").messages or {} end
+local function tooltipLines()
+    local t, lines = STUB.GameTooltip, {}
+    if t.text then lines[#lines + 1] = tostring(t.text) end
+    for _, l in ipairs(t.lines or {}) do
+        -- (AddLine's colours land where AddDoubleLine's right text does)
+        local right = l[2] and not l[2]:match("^[%d%.]+$") and l[2] or nil
+        lines[#lines + 1] = tostring(l[1]) .. (right and " | " .. right or "")
+    end
+    return table.concat(lines, "\n      ")
+end
+step("class options", function()
+    local s = CK.db.settings
+    if CLASS == "HUNTER" then
+        s.targetTimers.enabled, s.targetTimers.display = true, "bars"
+        print("  countdowns: " .. CK.TargetTimers.Countdown(75) .. ", " .. CK.TargetTimers.Countdown(12.2) ..
+            ", [" .. CK.TargetTimers.Countdown(0) .. "]")
+    elseif CLASS == "ROGUE" then
+        -- A weapon in each hand, none with a poison on
+        STUB.GetInventoryItemID = function(_, slot) return (slot == 16 or slot == 17) and 19019 or nil end
+        s.reminders.tracking, s.reminders.poisons = true, true
+        CK.Reminders:Check()
+        local m = chatLines()
+        print("  reminders:\n      " .. tostring(m[#m - 1]) .. "\n      " .. tostring(m[#m]))
+        s.supplies.poisonMenu = true
+        CK.Supplies:Refresh()
+        local P = CK.Poisons
+        print("  poisons carried: " .. tostring(P.carried and #P.carried) .. ", menu built: " .. tostring(P.toggle ~= nil))
+        expect(P.toggle ~= nil and P.carried ~= nil and #P.carried > 0, "the poisons carried in one button, their menu")
+        if P.toggle then
+            P:ButtonTooltip(P.toggle)
+            print("  the button's tooltip:\n      " .. tooltipLines())
+            P:EntryTooltip(P.entries[1])
+            print("  a poison's tooltip:\n      " .. tooltipLines())
+            P:WeaponTooltip(P.weapons[1])
+            print("  a weapon's tooltip:\n      " .. tooltipLines())
+        end
+    end
+end)
 
 -- The panel: every tab, section, row
 local function choices(page, id, times)
@@ -640,7 +712,7 @@ end)
 step("commands", function()
     local slash = env.SlashCmdList.CONTROLLERKEYBOARD
     for _, cmd in ipairs({ "lang ru", "layout ru", "ui ru", "layout qwerty", "lang en", "ui auto", "ui", "layout",
-        "lang", "ЯЗЫК ru" }) do
+        "lang", "ЯЗЫК ru", "timers", "questitems" }) do
         step("command /ec " .. cmd, slash, cmd)
     end
     local messages = rawget(STUB, "ChatFrame1").messages or {}
