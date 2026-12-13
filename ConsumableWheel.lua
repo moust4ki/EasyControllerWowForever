@@ -2716,8 +2716,65 @@ end
 -- The game's flyouts (spells such as the hunter's aspects, the pet's): they
 -- close on any button, the stick's direction keys too. While those keys are
 -- on by us and one of them is open, a frame of ours, above them, keeps the
--- direction keys from them (and lets every other button through)
+-- direction keys from them (and lets every other button through, to the
+-- bindings only: the flyout below never sees it)
 local FLYOUTS = { "GamepadSpellFlyout", "GamepadPetActionFlyout", "GamepadPetSpellFlyout" }
+
+-- So B no longer closed them (reported; it does without the addon). While
+-- the shield is up, B is bound to a key of ours that presses the button the
+-- flyout came from again, as the game closes it: hidden any other way, the
+-- game would still think it open. Set by a secure snippet as the flyout
+-- shows, in combat too.
+-- As it shows, its parent is that button; the game then swaps the two (and
+-- may tell of the show again): its name kept.
+-- The two class buttons (LB + LT, RB + RT) only get the press: the game
+-- releases them itself, and a release of ours with both still held would
+-- open the flyout again.
+local FLYOUT_SHOW = [[
+    local from = self:GetParent()
+    local name = from and from:GetName()
+    if name and name ~= "UIParent" then owner:SetAttribute("ck-opener", name) end
+    name = owner:GetAttribute("ck-opener")
+    if not (name and owner:GetAttribute("ck-on")) then return end
+    local press = "/click " .. name .. " LeftButton true"
+    if not strfind(name, "ClassAction") then
+        press = press .. "\n/click " .. name .. " LeftButton false"
+    end
+    owner:SetAttribute("macrotext", press)
+    for prefix in gmatch(owner:GetAttribute("ck-prefixes"), "([^,]*),") do
+        owner:SetBindingClick(true, prefix .. "PAD2", "ControllerKeyboardFlyoutClose", "LeftButton")
+    end
+]]
+local FLYOUT_HIDE = "owner:ClearBindings()"
+
+-- Out of combat only (the stick's keys change only then): `on`, the shield
+-- goes up with the flyouts
+function W:FlyoutKeys(on)
+    if InCombatLockdown() then return end
+    local key = self.flyoutKey
+    if not key then
+        if not on then return end
+        key = CK.NewFrame("Button", "ControllerKeyboardFlyoutClose", UIParent, "SecureActionButtonTemplate")
+        key:RegisterForClicks("AnyDown")
+        key:SetAttribute("useOnKeyDown", true)
+        key:SetAttribute("type", "macro")
+        key:SetAttribute("ck-prefixes", PREFIXES)
+        key:Hide()
+        key.wrapped = {}
+        self.flyoutKey = key
+    end
+    if on then
+        for _, name in ipairs(FLYOUTS) do
+            local f = _G[name]
+            if f and f.IsProtected and f:IsProtected() and not key.wrapped[name] then
+                key.wrapped[name] = true
+                SecureHandlerWrapScript(f, "OnShow", key, FLYOUT_SHOW)
+                SecureHandlerWrapScript(f, "OnHide", key, FLYOUT_HIDE)
+            end
+        end
+    end
+    key:SetAttribute("ck-on", on and true or nil)
+end
 
 function W:FlyoutOpen()
     for _, name in ipairs(FLYOUTS) do
@@ -2749,7 +2806,9 @@ function W:UpdateShield()
             f:HookScript("OnHide", function() W:UpdateShield() end)
         end
     end
-    shield:SetShown(settings().stickButtonsWas ~= nil and self:FlyoutOpen())
+    local on = settings().stickButtonsWas ~= nil
+    self:FlyoutKeys(on)
+    shield:SetShown(on and self:FlyoutOpen())
 end
 
 -- A party spell on a button (this character's, its profile in use)
