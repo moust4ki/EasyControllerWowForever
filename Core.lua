@@ -201,6 +201,33 @@ local function plainText(v)
 end
 CK.PlainText = plainText
 
+-- A spell on the cursor, to put it on a bar: by its ID, else from the spell
+-- book, as dragged by hand (reported: Feral Charge in the list but never put
+-- on the button, while dragged from the spell book it went there)
+function CK.PickupSpell(id)
+    id = tonumber(id)
+    if not id then return false end
+    local pickup = C_Spell and C_Spell.PickupSpell or PickupSpell
+    if pickup then pcall(pickup, id) end
+    if GetCursorInfo() then return true end
+    local SB = C_SpellBook
+    if not (SB and SB.PickupSpellBookItem and SB.GetNumSpellBookSkillLines and SB.GetSpellBookItemInfo) then return false end
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+    for line = 1, SB.GetNumSpellBookSkillLines() or 0 do
+        local info = SB.GetSpellBookSkillLineInfo(line)
+        if info and info.itemIndexOffset and info.numSpellBookItems then
+            for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                local item = SB.GetSpellBookItemInfo(i, bank)
+                if item and item.spellID == id and not item.isPassive then
+                    pcall(SB.PickupSpellBookItem, i, bank)
+                    if GetCursorInfo() then return true end
+                end
+            end
+        end
+    end
+    return false
+end
+
 -- The player's realm's number, in its GUID ("Player-6942-000689C3")
 function CK.RealmID()
     if not UnitGUID then return nil end
