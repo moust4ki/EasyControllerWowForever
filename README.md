@@ -389,7 +389,9 @@ computers (a PC and a handheld).
 
 A button at the bottom left of the game's spellbook, **Use the highest ranks** (or `/ec ranks`;
 asked): each spell of a lower rank you placed becomes the highest rank you know, by the rank's number
-(the spellbook lists every rank, its IDs not in order). Where: the game's gamepad bar (every page,
+or the game's own word on a lower rank (the spellbook lists every rank, its IDs not in order). The game
+loads the ranks' texts apart: the press waits for them (3 seconds at most), and says if some spells
+couldn't be checked or if a bar slot refused its new rank. Where: the game's gamepad bar (every page,
 the stance bars), the addon's buttons, paddles, replaced buttons, wheels and party spells, in all the
 character's profiles. The chat lists each spell changed (*Arcane Shot: Rank 1, Rank 2 › Rank 3*).
 Never by itself: a lower rank kept on purpose (its mana) stays until you press it. Not in combat.
