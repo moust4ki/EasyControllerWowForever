@@ -265,6 +265,10 @@ function CK:BuildUI()
     f.preview:SetJustifyV("TOP")
     f.preview:SetWordWrap(true)
     if f.preview.SetMaxLines then f.preview:SetMaxLines(2) end
+    -- Measures what fits in it (see previewTail in Message.lua)
+    f.previewMeasure = text(bar, 13)
+    f.previewMeasure:SetWordWrap(true)
+    f.previewMeasure:SetAlpha(0)
 
     local badge = CK.NewFrame("Frame", nil, f)
     badge:SetFrameLevel(bar:GetFrameLevel() + 2)
@@ -476,6 +480,9 @@ function CK:Layout()
 
     place(f.bar, f, 8, 8, w - 16, 44)
     place(f.preview, f, 16, 14, w - 122, 32)
+    f.previewMeasure:ClearAllPoints()
+    f.previewMeasure:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -14)
+    f.previewMeasure:SetWidth(w - 122)
     place(f.badge, f, w - 100, 21, 58, 18)
     place(f.grip, f, w - 38, 17, 26, 26)
 

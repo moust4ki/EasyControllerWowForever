@@ -73,6 +73,14 @@ local function spellOutOfRange(action)
 end
 R.SpellOutOfRange = spellOutOfRange
 
+-- The option on and an action out of range: one of the game's bar slots, or
+-- a spell put on a button (what Toggle.lua draws itself)
+function R.ActionOutOfRange(action)
+    if not (on() and type(action) == "string") then return false end
+    if action:find("^bar:") then return inRange(CK.Paddles:NativeSlot(action)) == false end
+    return spellOutOfRange(action)
+end
+
 -- Which of the game's buttons shown are out of range
 function R:Check()
     wipe(out)

@@ -389,7 +389,9 @@ computers (a PC and a handheld).
 
 A button at the bottom left of the game's spellbook, **Use the highest ranks** (or `/ec ranks`;
 asked): each spell of a lower rank you placed becomes the highest rank you know, by the rank's number
-(the spellbook lists every rank, its IDs not in order). Where: the game's gamepad bar (every page,
+or the game's own word on a lower rank (the spellbook lists every rank, its IDs not in order). The game
+loads the ranks' texts apart: the press waits for them (3 seconds at most), and says if some spells
+couldn't be checked or if a bar slot refused its new rank. Where: the game's gamepad bar (every page,
 the stance bars), the addon's buttons, paddles, replaced buttons, wheels and party spells, in all the
 character's profiles. The chat lists each spell changed (*Arcane Shot: Rank 1, Rank 2 › Rank 3*).
 Never by itself: a lower rank kept on purpose (its mana) stays until you press it. Not in combat.
@@ -443,7 +445,7 @@ controller.
 
 Home › Gamepad › Red when out of range: the whole spell turns red on the gamepad bar and on the
 extra buttons when the target is out of range (too far, or too close for a hunter's shots), instead of
-the game's small red dot only.
+the game's small red dot only. With *Triggers: press to switch* too, on the bar switched on.
 
 ### X attacks only the chosen target
 
@@ -608,7 +610,8 @@ kind can be left out (Wheels › Consumables).
 ### Usable items wheel
 
 The same wheel for **every item of your bags you can use, the consumables aside** (they have their
-own wheel): a sleeping bag, a battle standard, a quest item to use somewhere, a quest's first page...
+own wheel): a sleeping bag, a battle standard, the camping items (Camp Chair, Mana Well...), a quest item
+to use somewhere, a quest's first page...
 Items you wear (a trinket in the bags) are left out: used from the bags, they would be put on. **Quest
 items first, then by name** (accents aside), one of each, 8 a page (LB / RB for more). Its own key: the
 Gamepad tab's Macros list (*Usable items wheel*), or *Escape > Key Bindings > AddOns*. It opens, aims

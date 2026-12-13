@@ -547,6 +547,10 @@ local function paint(s, over, action, tinted)
         local cr, cg, cb = over.icon:GetVertexColor()
         if type(cr) == "number" and type(cg) == "number" and type(cb) == "number" then r, g, b = cr, cg, cb end
     end
+    -- Out of range, red (its option; reported, issue 18: never with the
+    -- triggers pressed to switch on: Range.lua colours the game's icons,
+    -- these are ours)
+    if CK.Range.ActionOutOfRange(action) then r, g, b = unpack(CK.Range.RED) end
     s.tint[1], s.tint[2], s.tint[3] = r, g, b
     if not s.isPressed then s.icon:SetVertexColor(r, g, b) end
     local slot = action:find("^bar:") and P:NativeSlot(action)

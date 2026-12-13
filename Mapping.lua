@@ -338,8 +338,7 @@ function M:PlaceInSlot(slot, action)
     local kind, value = (action or ""):match("^(%a+):(.+)$")
     ClearCursor()
     if kind == "spell" then
-        local pickup = C_Spell and C_Spell.PickupSpell or PickupSpell
-        pickup(tonumber(value))
+        CK.PickupSpell(value)
     elseif kind == "item" then
         local pickup = C_Item and C_Item.PickupItem or PickupItem
         pickup(tonumber(value))
@@ -740,11 +739,24 @@ function M.SpellCast(id)
     return name
 end
 
+-- Spells cast on an ally or an enemy: the game says they don't help
+-- (checked in game by a player: false for Dispel Magic, missing from the
+-- list). By name, every rank: Dispel Magic, Holy Shock
+local EITHER = { 527, 20473 }
+local function onEither(id)
+    local get = C_Spell and C_Spell.GetSpellName
+    local name = get and get(id)
+    for _, either in ipairs(EITHER) do
+        if id == either or (name and name == get(either)) then return true end
+    end
+    return false
+end
+
 -- A spell for the party's wheel: one the game says helps (heals, buffs),
 -- with a range (not one on yourself only). The game not telling: kept
 function M.ForAllies(id)
     local helpful = C_Spell and C_Spell.IsSpellHelpful and C_Spell.IsSpellHelpful(id)
-    if helpful == false then return false end
+    if helpful == false and not onEither(id) then return false end
     local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
     if type(info) == "table" and info.maxRange == 0 then return false end
     return true
@@ -860,7 +872,11 @@ function M:Catalog(tab, forSlot, noBound)
                 known[command] = true
                 local cat = byCategory[category]
                 if not cat then
-                    cat = { name = _G[category] or category, commands = {} }
+                    -- (its translation; a global of that name may also be
+                    -- another addon's table: an error opening the list,
+                    -- reported, issue 33)
+                    local title = _G[category]
+                    cat = { name = type(title) == "string" and title or category, commands = {} }
                     byCategory[category] = cat
                     cats[#cats + 1] = cat
                 end
@@ -1732,8 +1748,13 @@ function M:Repair()
     end
 end
 
--- A gamepad window of the game has the focus (bags, loot...)
+-- A gamepad window of the game has the focus (bags, loot...), or its main
+-- menu is open: no window for its focus manager, but it takes LB / RB (its
+-- pages), the D-pad (sit...), B and R3. Ours set again while it was open
+-- went over them (reported on a Steam Deck: no more pages with L1 / R1, no
+-- more sitting with D-pad down)
 function M:GameWindow()
+    if GamepadRadial and GamepadRadial.IsShown and GamepadRadial:IsShown() then return true end
     local manager = GamepadMode and GamepadMode.FrameControlsManager
     return manager and manager.GetActiveFrame and manager:GetActiveFrame() and true or false
 end
@@ -2010,7 +2031,34 @@ local function shapeMark(mark, square)
     mark.bg:AddMaskTexture(mark[key][1])
     mark.icon:AddMaskTexture(mark[key][2])
     mark.square = square
+    -- Its cooldown: a round swipe on a round button (a square one showed
+    -- its corners)
+    mark.cooldown:SetSwipeTexture(square and "Interface\\Buttons\\WHITE8X8" or "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    mark.cooldown:SetSwipeColor(0, 0, 0, 0.7)
+    if mark.cooldown.SetUseCircularEdge then mark.cooldown:SetUseCircularEdge(not square) end
 end
+
+-- The cooldown of what we put there (reported, issue 19: none on A, B, X, Y
+-- replaced: the game's under our picture is its slot's). On the events the
+-- extra buttons refresh on (Paddles.lua)
+local markEvents
+local function markCooldown(mark)
+    CK.Paddles.ApplyCooldown(mark.cooldown, mark.action)
+end
+local function watchCooldowns()
+    if markEvents then return end
+    markEvents = CK.NewFrame("Frame")
+    for _, event in ipairs({ "ACTIONBAR_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN",
+        "PLAYER_EQUIPMENT_CHANGED", "UPDATE_MACROS" }) do
+        markEvents:RegisterEvent(event)
+    end
+    markEvents:SetScript("OnEvent", function()
+        for _, mark in pairs(marks) do
+            if mark:IsShown() then markCooldown(mark) end
+        end
+    end)
+end
+
 function M:UpdateMarks()
     local wanted = {}
     if self:ReplaceOn() and self:OwnKeys() then
@@ -2039,7 +2087,11 @@ function M:UpdateMarks()
             mark.round = { mark.bg, CK.NewFrame("Frame", nil, mark) }
             mark.round[2]:SetPoint("TOPLEFT", 6, -6)
             mark.round[2]:SetPoint("BOTTOMRIGHT", -6, 6)
+            mark.cooldown = CK.NewFrame("Cooldown", nil, mark, "CooldownFrameTemplate")
+            mark.cooldown:SetAllPoints(mark.bg)
+            mark.cooldown:SetDrawEdge(false)
             marks[native] = mark
+            watchCooldowns()
         end
         local square = isSquare(native)
         shapeMark(mark, square)
@@ -2056,6 +2108,7 @@ function M:UpdateMarks()
         mark.icon:SetPoint("BOTTOMRIGHT", -zoom, zoom)
         CK.Paddles.SetIcon(mark.icon, icon)
         mark:Show()
+        markCooldown(mark)
     end
 end
 

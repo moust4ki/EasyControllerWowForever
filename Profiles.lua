@@ -113,6 +113,29 @@ local function findKey(full)
     return same
 end
 
+-- The first name alone given at a login (no surname): nothing tells this
+-- character from another of the same first name but its GUID. Its own
+-- profile by it, under the name it has; none yet, and the key another
+-- character's: a key of its own ("Fraicheur-Realm#00971875", moved to its
+-- full name once the game gives it). Reported: four characters played in
+-- turn, the wheels gone, another class's buttons on the bars (the key was
+-- the same for all of them).
+local function firstNameKey(key, first)
+    local guid = playerGUID()
+    local profiles = CK.db and CK.db.profiles
+    if not guid or type(profiles) ~= "table" then return key, first end
+    for k, p in pairs(profiles) do
+        if type(p) == "table" and type(p.data) == "table" and p.guid == guid then
+            return k, type(p.name) == "string" and p.name or first
+        end
+    end
+    local there = profiles[key]
+    if type(there) == "table" and there.guid and there.guid ~= guid then
+        key = key .. "#" .. (guid:match("([^%-]+)$") or guid)
+    end
+    return key, first
+end
+
 -- The key, the full name, the first name
 function Pr:Key()
     local full, first = fullName()
@@ -121,7 +144,10 @@ function Pr:Key()
     if not realm then
         local key = findKey(full)
         if key then
-            realm = key:sub(#full + 2)
+            -- (found by its GUID, under a fuller name than the one given)
+            local name = CK.db.profiles[key].name
+            if type(name) ~= "string" or key:sub(1, #name + 1) ~= name .. "-" then name = full end
+            realm = key:sub(#name + 2):gsub("#.*$", "")
             -- (the realm's name for this number from now on: the auction
             -- prices' book, a character never seen on it)
             if not realm:match("^%d+$") then CK.RememberRealm(CK.RealmID(), realm) end
@@ -134,7 +160,9 @@ function Pr:Key()
         realm = id and tostring(id)
     end
     if not realm then return nil end
-    return full .. "-" .. realm, full, first, realm
+    local key = full .. "-" .. realm
+    if full == first then key, full = firstNameKey(key, first) end
+    return key, full, first, realm
 end
 
 function Pr:Profile()
@@ -281,20 +309,23 @@ function Pr:Init()
     end
     if not p and full == first then
         -- Saved under the realm with its spaces (a login where the game gave
-        -- no other name): the same character
+        -- no other name): the same character (not one known by its GUID:
+        -- another character's)
         for k, other in pairs(db.profiles) do
-            if other.name == name and type(other.realm) == "string" and k == name .. "-" .. other.realm then
+            if not (guid and other.guid) and other.name == name and type(other.realm) == "string" and k == name .. "-" .. other.realm then
                 p, db.profiles[k] = other, nil
                 db.profiles[key] = p
                 break
             end
         end
     end
-    local legacy = full ~= first and db.profiles[first .. "-" .. realm]
+    local legacy = full ~= first and db.profiles[first .. "-" .. realm] or nil
+    -- (with a GUID: a character's own, given without its surname)
+    if legacy and legacy.guid then legacy = nil end
     if full ~= first and not legacy and realm:match("^%d+$") then
         -- (the realm's name not known: the one profile of the first name)
         for k, other in pairs(db.profiles) do
-            if other.name == first and k:sub(1, #first + 1) == first .. "-" then
+            if other.name == first and not other.guid and k:sub(1, #first + 1) == first .. "-" then
                 if legacy then legacy = nil break end
                 legacy = other
             end
@@ -478,14 +509,18 @@ function Slots:List()
     return list
 end
 
--- What a slot holds
+-- What a slot holds. A macro by its name, the slot's own text: the number
+-- the game gives with it is the spell it shows (or 0), not the macro's, so
+-- no macro was ever kept (reported, issue 23: the macros gone from the bars
+-- after switching profiles and back)
 function Slots.Content(slot)
     local kind, id = GetActionInfo(slot)
     if not kind then return false end
     if kind == "spell" or kind == "item" then return { t = kind, id = id } end
     if kind == "macro" then
-        local name = GetMacroInfo(id)
-        if name then return { t = "macro", name = name } end
+        local name
+        if GetActionText then name = GetActionText(slot) else name = GetMacroInfo(id) end
+        if name and name ~= "" then return { t = "macro", name = name } end
     end
     return { t = "other" }
 end
@@ -511,8 +546,7 @@ local function place(slot, want)
     end
     if want.t == "other" then return true end
     if want.t == "spell" then
-        local pickup = C_Spell and C_Spell.PickupSpell or PickupSpell
-        pcall(pickup, want.id)
+        CK.PickupSpell(want.id)
     elseif want.t == "item" then
         local pickup = C_Item and C_Item.PickupItem or PickupItem
         pcall(pickup, want.id)

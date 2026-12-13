@@ -170,8 +170,16 @@ local function tooltipText(id)
     return table.concat(parts, "\n"):lower()
 end
 
+-- Forever's camping items (Camp Chair, Mana Well, Loom...), placed near a
+-- campfire: in the game's data, all of them consumables of the "other" kind
+-- between these two IDs. The Mana Well, the Fermenter and the Alchemy
+-- Laboratory say "mana" in their text: taken for mana potions (reported).
+-- They go to the usable items' wheel
+local CAMP_FIRST, CAMP_LAST = 279938, 279990
+
 -- The kind of an item, or nil (not for the wheel)
 function W.Category(id)
+    if type(id) == "number" and id >= CAMP_FIRST and id <= CAMP_LAST then return nil end
     if HEALTHSTONES[id] then return "healthstone" end
     if MANA_GEMS[id] then return "manaGem" end
     local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(id)
@@ -1282,12 +1290,17 @@ local function eating()
             if name then mealNames[name] = true end
         end
     end
+    -- The game's function itself. AuraUtil.FindAuraByName asks the aura
+    -- provider in use: the Edit Mode's knows no search by name, an error at
+    -- every aura while it was open (reported, issue 32)
+    local direct = C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName
     local find = AuraUtil and AuraUtil.FindAuraByName
     for name in pairs(mealNames) do
-        if find then
-            if find(name, "player", "HELPFUL") then return true end
-        elseif C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
-            if C_UnitAuras.GetAuraDataBySpellName("player", name, "HELPFUL") then return true end
+        if direct then
+            if direct("player", name, "HELPFUL") then return true end
+        elseif find then
+            local ok, found = pcall(find, name, "player", "HELPFUL")
+            if ok and found then return true end
         end
     end
     return false
@@ -2756,6 +2769,23 @@ function W:SyncStickKeys()
     self:StickKeys(self:PartyOpen() or self:PartyBound() or W.LetGo())
 end
 
+-- The same, set again for good: at a login the game may load its own
+-- settings, or find the controller, after ours was set (reported: letting
+-- the stick go did nothing after each login, until a /reload). Off then on:
+-- the same value set twice may be ignored. In combat: once it ends
+function W:RenewStickKeys()
+    if InCombatLockdown() then
+        self.renewStick = true
+        return
+    end
+    self.renewStick = nil
+    local s = settings()
+    if s.stickButtonsWas ~= nil and (self:PartyOpen() or self:PartyBound() or W.LetGo()) then
+        setCVar("GamePadStickAxisButtons", "0")
+    end
+    self:SyncStickKeys()
+end
+
 function W:RestoreSettings()
     if InCombatLockdown() then return end
     local s = settings()
@@ -2801,7 +2831,8 @@ function W:Init()
     local f = CreateFrame("Frame")
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP",
         "PLAYER_REGEN_DISABLED", "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "SPELLS_CHANGED", "UPDATE_MACROS",
-        "SPELL_UPDATE_COOLDOWN", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "UI_ERROR_MESSAGE" }) do
+        "SPELL_UPDATE_COOLDOWN", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "UI_ERROR_MESSAGE",
+        "VARIABLES_LOADED", "GAME_PAD_CONNECTED" }) do
         pcall(f.RegisterEvent, f, event)
     end
     local queued
@@ -2815,6 +2846,11 @@ function W:Init()
             end
             return
         end
+        if event == "VARIABLES_LOADED" or event == "GAME_PAD_CONNECTED" then
+            C_Timer.After(0.5, function() W:RenewStickKeys() end)
+            return
+        end
+        if event == "PLAYER_ENTERING_WORLD" then C_Timer.After(2, function() W:RenewStickKeys() end) end
         -- The party changed while a party spell's wheel is open: its members
         -- drawn again (their buttons too, out of combat)
         if event == "GROUP_ROSTER_UPDATE" then
@@ -2830,15 +2866,16 @@ function W:Init()
         -- for the fight (the game refuses the setting in combat)
         if event == "PLAYER_REGEN_DISABLED" then
             W:PlacePartyKeys()
-            if (CK.Mapping and CK.Mapping.HasPartySpells and CK.Mapping:HasPartySpells()) or W.LetGo() then
-                W:StickKeys(true)
-            end
+            if W:PartyBound() or W.LetGo() then W:StickKeys(true) end
         end
         if event == "PLAYER_REGEN_DISABLED" or event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then
             W:Paint()
             return
         end
-        if event == "PLAYER_REGEN_ENABLED" then W:RestoreSettings() end
+        if event == "PLAYER_REGEN_ENABLED" then
+            W:RestoreSettings()
+            if W.renewStick then W:RenewStickKeys() end
+        end
         if event == "PLAYER_LOGOUT" then
             W:StickKeys(false)
             return
