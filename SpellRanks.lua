@@ -10,7 +10,14 @@ local _, CK = ...
 --
 -- The game's spellbook lists every rank ("Rang 2", checked in game), each
 -- its own spell ID, not in the ranks' order (Distracting Shot: rank 1 is
--- 20736, rank 2 14274): the rank's number decides.
+-- 20736, rank 2 14274): the rank's number decides, or the game's own word
+-- on a lower rank (IsSpellBookItemLowRank).
+--
+-- The rank's text is loaded apart by the game, empty until then ("may be
+-- empty if spell's data isn't loaded yet", its doc). Read too early, a spell
+-- had no rank and was skipped (reported: the button always said "already at
+-- their highest rank", lower ranks still on the paddles and wheels): the
+-- press has the spells loaded first, and says what it couldn't read or move.
 local R = {}
 CK.SpellRanks = R
 
@@ -40,16 +47,31 @@ local function spellName(id)
     return type(name) == "string" and name ~= "" and name or nil
 end
 
--- The character's spells: by name, the highest rank learned; by ID, the
--- name, rank number and rank text of each one learned
+-- A spell's text loaded by the game (a client that can't tell: yes; a spell
+-- no longer in the game never would be: nothing to wait for)
+local function loaded(id)
+    local cached = C_Spell and C_Spell.IsSpellDataCached
+    if not cached then return true end
+    local ok, yes = pcall(cached, id)
+    if not ok or plain(yes) ~= false then return true end
+    local exists = C_Spell.DoesSpellExist
+    local told, is = pcall(exists or error, id)
+    return told and plain(is) == false
+end
+
+-- The character's spells: by ID, the name, rank number and rank text (nil
+-- when there is none, or not loaded) and whether the game says it is a
+-- lower rank of one known; by name, the highest rank learned
 function R:Book()
     local SB = C_SpellBook
-    local book = { best = {}, byId = {} }
+    local book = { best = {}, byId = {}, list = {} }
     if not (SB and SB.GetNumSpellBookSkillLines and SB.GetSpellBookSkillLineInfo and SB.GetSpellBookItemInfo) then
         return book
     end
     local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
     local SPELL = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell or 1
+    -- The names with a lower rank, the game says
+    local ranked = {}
     for line = 1, SB.GetNumSpellBookSkillLines() or 0 do
         local info = SB.GetSpellBookSkillLineInfo(line)
         if type(info) == "table" and info.itemIndexOffset and info.numSpellBookItems then
@@ -58,17 +80,28 @@ function R:Book()
                 -- (learned ranks only: a future one is listed too)
                 if ok and type(item) == "table" and plain(item.itemType) == SPELL then
                     local id, name = plain(item.spellID), plain(item.name)
-                    local rank = rankNumber(item.subName)
-                    if type(id) == "number" and type(name) == "string" and rank then
-                        book.byId[id] = { name = name, rank = rank, text = plain(item.subName) }
-                        local best = book.best[name]
-                        if not best or rank > best.rank then
-                            book.best[name] = { id = id, rank = rank, text = plain(item.subName) }
+                    if type(id) == "number" and type(name) == "string" then
+                        local low
+                        if SB.IsSpellBookItemLowRank then
+                            local told, is = pcall(SB.IsSpellBookItemLowRank, i, bank)
+                            if told then low = plain(is) end
                         end
+                        local rank = rankNumber(item.subName)
+                        local e = { id = id, name = name, rank = rank, text = rank and plain(item.subName), low = low }
+                        book.byId[id] = e
+                        book.list[#book.list + 1] = e
+                        if low then ranked[name] = true end
                     end
                 end
             end
         end
+    end
+    for _, e in ipairs(book.list) do
+        -- One the game calls a lower rank is never the highest. A spell with
+        -- no rank at all isn't in it, but for the game's word on its others
+        local candidate = not e.low and (e.rank or ranked[e.name])
+        local best = book.best[e.name]
+        if candidate and (not best or (e.rank or 0) > (best.rank or 0)) then book.best[e.name] = e end
     end
     return book
 end
@@ -82,15 +115,30 @@ function R.Higher(book, id)
     local best = name and book.best[name]
     if not best or best.id == id then return nil end
     local text = own and own.text or subtext(id)
-    local rank = own and own.rank or rankNumber(text)
-    if not rank or best.rank <= rank then return nil end
+    if not (own and own.low) then
+        local rank = own and own.rank or rankNumber(text)
+        if not rank or not best.rank or best.rank <= rank then return nil end
+    end
     return best.id, best.text, text, name
+end
+
+-- Nothing to tell a spell's rank by: its text (or its highest rank's) not
+-- loaded, the game's word on it not given
+function R.Unsure(book, id)
+    if type(id) ~= "number" then return false end
+    local own = book.byId[id]
+    if own and own.low ~= nil then return false end
+    if not loaded(id) then return true end
+    local best = book.best[own and own.name or spellName(id) or ""]
+    return best ~= nil and not best.rank and not loaded(best.id)
 end
 
 ---------------------------------------------------------------------------
 -- The press
 ---------------------------------------------------------------------------
 local MAX_SLOT = 180
+-- The spells' texts waited for: every WAIT seconds, TRIES times at most
+local WAIT, TRIES = 0.2, 15
 
 -- A slot the game keeps for itself (Mapping.lua): left alone
 local function kept(slot)
@@ -130,50 +178,36 @@ local function place(slot, id)
     return kind == "spell" and now == id
 end
 
-function R:Upgrade()
-    local L = CK.L
-    if InCombatLockdown() then
-        CK:Print(L.RANKS_COMBAT)
-        return 0
-    end
-    local book = self:Book()
-    -- What changed, by spell (its name): { the old ranks' texts, the new
-    -- one's, places }
-    local done, order = {}, {}
-    local function note(old, new, newText, oldText, name)
-        name = name or spellName(old) or "?"
-        local d = done[name]
-        if not d then
-            d = { name = name, olds = {}, seen = {}, new = newText or "?", count = 0 }
-            done[name] = d
-            order[#order + 1] = name
+-- Every spell the character has placed, one by one: find(id) gives the ID
+-- to put there instead (nil: left as it is), moved(id) is told once it is
+-- there, failed(id) when the game refused it. True when something of the
+-- addon's changed
+local function walk(find, moved, failed)
+    -- The game's slots
+    for _, slot in ipairs(actionSlots()) do
+        local kind, id = GetActionInfo(slot)
+        if kind == "spell" and not kept(slot) then
+            local new = find(id)
+            if new then
+                if place(slot, new) then moved(id) else failed(id) end
+            end
         end
-        oldText = oldText or "?"
-        if not d.seen[oldText] then
-            d.seen[oldText] = true
-            d.olds[#d.olds + 1] = oldText
-        end
-        d.count = d.count + 1
-    end
-    -- An action of the addon's: "spell:ID" or "wheel:party:ID" at its new rank
-    local function action(value)
-        if type(value) ~= "string" then return nil end
-        local prefix, id = value:match("^(spell:)(%d+)$")
-        if not prefix then prefix, id = value:match("^(wheel:party:)(%d+)$") end
-        id = tonumber(id)
-        local new, newText, oldText, name = R.Higher(book, id)
-        if not new then return nil end
-        note(id, new, newText, oldText, name)
-        return prefix .. new
     end
     local changed = false
+    -- An action of the addon's: "spell:ID" or "wheel:party:ID"
     local function assigned(t)
         if type(t) ~= "table" then return end
         for k, v in pairs(t) do
-            local new = action(v)
-            if new then
-                t[k] = new
-                changed = true
+            if type(v) == "string" then
+                local prefix, id = v:match("^(spell:)(%d+)$")
+                if not prefix then prefix, id = v:match("^(wheel:party:)(%d+)$") end
+                id = tonumber(id)
+                local new = id and find(id)
+                if new then
+                    t[k] = prefix .. new
+                    changed = true
+                    moved(id)
+                end
             end
         end
     end
@@ -183,22 +217,19 @@ function R:Upgrade()
             if type(wheel) == "table" then assigned(wheel.slots) end
         end
     end
-    -- A profile's record of the game's slots ({ t = "spell", id })
-    local function record(r)
+    -- A profile's record of the game's slots ({ t = "spell", id }); the one
+    -- in use mirrors the slots above: told only for the others
+    local function record(r, tell)
         if type(r) ~= "table" then return end
         for _, v in pairs(r) do
             if type(v) == "table" and v.t == "spell" then
-                local new = R.Higher(book, v.id)
-                if new then v.id = new end
+                local id = v.id
+                local new = find(id)
+                if new then
+                    v.id = new
+                    if tell then moved(id) end
+                end
             end
-        end
-    end
-    -- The game's slots
-    for _, slot in ipairs(actionSlots()) do
-        local kind, id = GetActionInfo(slot)
-        if kind == "spell" and not kept(slot) then
-            local new, newText, oldText, name = R.Higher(book, id)
-            if new and place(slot, new) then note(id, new, newText, oldText, name) end
         end
     end
     -- The addon's: the settings in use (the profile in use's tables), then
@@ -217,20 +248,110 @@ function R:Upgrade()
                 assigned(data.mapping)
                 assigned(data.replaced)
                 wheels(data.myWheels)
-                record(data.slots)
+                record(data.slots, true)
             end
         end
     end
-    if changed and Pr and Pr.Reread then Pr.Reread() end
-    if #order == 0 then
-        CK:Print(L.RANKS_NONE)
+    return changed
+end
+
+-- The spells placed and the spellbook's whose text the game hasn't loaded
+-- yet: asked for; how many are left
+function R:Load()
+    local request = C_Spell and C_Spell.RequestLoadSpellData
+    local left, seen = 0, {}
+    local function ask(id)
+        if type(id) ~= "number" or seen[id] or loaded(id) then return end
+        seen[id] = true
+        left = left + 1
+        if request then pcall(request, id) end
+    end
+    for _, e in ipairs(self:Book().list) do ask(e.id) end
+    walk(function(id) ask(id) end)
+    return left
+end
+
+-- The press: the texts loaded first, then the ranks (how many spells moved
+-- up; nil while it waits)
+function R:Upgrade()
+    if self.waiting then return nil end
+    if InCombatLockdown() then
+        CK:Print(CK.L.RANKS_COMBAT)
         return 0
     end
-    CK:Print(format(L.RANKS_DONE, #order))
-    for _, name in ipairs(order) do
-        local d = done[name]
-        DEFAULT_CHAT_FRAME:AddMessage("  " .. format(L.RANKS_LINE, d.name, table.concat(d.olds, ", "), d.new, d.count))
+    if self:Load() == 0 then return self:Run() end
+    local tries = 0
+    local function step()
+        self.waiting = nil
+        tries = tries + 1
+        if not InCombatLockdown() and tries < TRIES and self:Load() > 0 then
+            self.waiting = true
+            C_Timer.After(WAIT, step)
+            return
+        end
+        self:Run()
     end
+    self.waiting = true
+    C_Timer.After(WAIT, step)
+    return nil
+end
+
+function R:Run()
+    local L = CK.L
+    if InCombatLockdown() then
+        CK:Print(L.RANKS_COMBAT)
+        return 0
+    end
+    local book = self:Book()
+    -- What changed, by spell (its name): { the old ranks' texts, the new
+    -- one's, places }
+    local done, order = {}, {}
+    local refused, refusedSeen = {}, {}
+    local read, readSeen, unsure = 0, {}, false
+    local function find(id)
+        if type(id) ~= "number" then return nil end
+        if not readSeen[id] then
+            readSeen[id] = true
+            read = read + 1
+            if R.Unsure(book, id) then unsure = true end
+        end
+        return (R.Higher(book, id))
+    end
+    local function moved(id)
+        local _, newText, oldText, name = R.Higher(book, id)
+        name = name or "?"
+        local d = done[name]
+        if not d then
+            d = { name = name, olds = {}, seen = {}, new = newText or "?", count = 0 }
+            done[name] = d
+            order[#order + 1] = name
+        end
+        oldText = oldText and oldText ~= "" and oldText or "?"
+        if not d.seen[oldText] then
+            d.seen[oldText] = true
+            d.olds[#d.olds + 1] = oldText
+        end
+        d.count = d.count + 1
+    end
+    local function failed(id)
+        local name = spellName(id) or "?"
+        if refusedSeen[name] then return end
+        refusedSeen[name] = true
+        refused[#refused + 1] = name
+    end
+    local changed = walk(find, moved, failed)
+    local Pr = CK.Profiles
+    if changed and Pr and Pr.Reread then Pr.Reread() end
+    if #order > 0 then
+        CK:Print(format(L.RANKS_DONE, #order))
+        for _, name in ipairs(order) do
+            local d = done[name]
+            DEFAULT_CHAT_FRAME:AddMessage("  " .. format(L.RANKS_LINE, d.name, table.concat(d.olds, ", "), d.new, d.count))
+        end
+    end
+    if #refused > 0 then CK:Print(format(L.RANKS_FAILED, table.concat(refused, ", "))) end
+    if unsure then CK:Print(L.RANKS_LATE) end
+    if #order == 0 and #refused == 0 and not unsure then CK:Print(format(L.RANKS_NONE, read)) end
     return #order
 end
 
