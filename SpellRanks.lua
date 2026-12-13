@@ -119,8 +119,7 @@ end
 -- A spell put in a slot (out of combat); true when it is there
 local function place(slot, id)
     ClearCursor()
-    local pickup = C_Spell and C_Spell.PickupSpell or PickupSpell
-    if not (pickup and pcall(pickup, id)) or not GetCursorInfo() then
+    if not CK.PickupSpell(id) then
         ClearCursor()
         return false
     end

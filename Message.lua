@@ -127,10 +127,65 @@ function CK:GetChannelLabel()
     return label
 end
 
--- Keep the end of long messages visible
+-- The end of a long message always in view, as a chat field scrolls: once
+-- the text passes the second line, the preview starts a line further
+-- (reported, issue 22: a length of 80 fitted the two lines of some
+-- languages and channels only, what was typed past them never showed).
+-- Measured with a font string of the preview's own font and width
+local PREVIEW_LINES = 2
+
+-- Where each character starts; a link's coloured [title] and an escaped
+-- "||" count as one (never cut inside)
+local function characters(text)
+    local starts, i = {}, 1
+    while i <= #text do
+        starts[#starts + 1] = i
+        local last
+        if text:byte(i) == 124 then
+            last = select(2, text:find("^|c%x%x%x%x%x%x%x%x.-|r", i)) or select(2, text:find("^||", i))
+        end
+        if not last then
+            last = i
+            while last < #text and text:byte(last + 1) >= 128 and text:byte(last + 1) < 192 do last = last + 1 end
+        end
+        i = last + 1
+    end
+    return starts
+end
+
+local function scrolled(measure, label, text)
+    local starts = characters(text)
+    local from = 1
+    -- Characters from..to behind the label: how many lines they take
+    local function lines(to, cursor)
+        measure:SetText(label .. (from > 1 and "..." or "") .. text:sub(starts[from], (starts[to + 1] or #text + 1) - 1) .. (cursor or ""))
+        return measure:GetNumLines()
+    end
+    while from < #starts do
+        local n = lines(#starts, "||")
+        if type(n) ~= "number" or n < 1 then return nil end
+        if n <= PREVIEW_LINES then break end
+        -- The first character on its second line, then its word's first
+        local low, high = from, #starts
+        while low < high do
+            local mid = math.floor((low + high) / 2)
+            if lines(mid) > 1 then high = mid else low = mid + 1 end
+        end
+        local word = low
+        while word > from and text:sub(starts[word - 1], starts[word] - 1) ~= " " do word = word - 1 end
+        -- (a word longer than the line: cut where the game cuts it)
+        from = word > from and word or math.max(low, from + 1)
+    end
+    return (from > 1 and "..." or "") .. text:sub(starts[from] or 1)
+end
+
+-- Not measured (the client can't): its last characters
 local MAX_PREVIEW = 80
-local function previewTail(text)
+local function previewTail(text, label)
     text = CK.DisplayText(text)
+    local measure = CK.frame and CK.frame.previewMeasure
+    local shown = measure and scrolled(measure, label, text)
+    if shown then return shown end
     if #text <= MAX_PREVIEW then return text end
     local start = #text - MAX_PREVIEW + 1
     -- Never start inside a colored [link]: move back to its color code
@@ -163,7 +218,8 @@ function CK:Refresh()
     if not (self.standalone or self.editBox) then return end
 
     local text = self:GetText()
-    self.previewBody = self:GetChannelLabel() .. previewTail(text)
+    local label = self:GetChannelLabel()
+    self.previewBody = label .. previewTail(text, label)
     self:UpdatePreview()
     -- A prompt's own field follows what is typed
     if self.prompt and self.prompt.box and self.prompt.box:GetText() ~= text then
