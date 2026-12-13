@@ -697,8 +697,9 @@ to another may cast on the way. `/ec wheel` shows each direction as the game sen
 spell went to, and the game's refusal if any. They are on while a party spell
 is on a button (on only as the wheel opened, the game took a moment to send them); your own value
 comes back when none is left and at logout. The game's own flyouts (aspects, pet actions, pet
-spells) close on any button, those keys too: while one is open, a frame of the addon keeps the
-stick's keys from it. A, B, LB and RB being the wheel's while it is open, a party spell on one of
+spells) close on any button, those keys too: while the keys are on, an open one no longer listens to
+the buttons, so the stick aims and every button does its usual job; B closes it, like the button
+that opened it. A, B, LB and RB being the party wheel's while it is open, a party spell on one of
 them gets its release through them.
 
 ## Quest items

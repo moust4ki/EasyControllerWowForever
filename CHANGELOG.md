@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.28.3
+
+- **The game's own round menus** (the pet's orders, its spells, the hunter's aspects): every button
+  works again while one is open, in a fight too, and **B closes it**. With *Let go of the stick to
+  use*, a mini wheel on the stick or a party spell on a button, only the sticks worked: B didn't
+  close the menu, and Start did nothing. Aiming with the right stick and letting it go to cast
+  hasn't changed.
+
 ## 1.28.2
 
 Bugs you reported, fixed.

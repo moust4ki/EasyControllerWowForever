@@ -38,20 +38,8 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.28.2
-Bugs you reported, fixed:
-- **Main menu**: L1 / R1 change its pages again, and its D-pad shortcuts (sit...) answer again.
-- **Macros and profiles**: macros on the gamepad bar stay after switching profiles and back (macros already lost have to be put back once).
-- **Characters with the same first name** no longer share one profile.
-- **Let go to use**: letting go of the right stick works right after logging in, without a `/reload`.
-- **Use the highest ranks**: the spellbook's button finds every lower rank, and says how many spells it checked.
-- **Chat preview**: a long message scrolls line by line while you type, its end always in view.
-- **Cooldown on replaced buttons**: what you put on A, B, X, Y or the D-pad shows its cooldown.
-- **Red when out of range**: also with *Triggers: press to switch*.
-- **Healer/Buff mode**: Dispel Magic and Holy Shock are in the Party/Healer list.
-- **Spells that couldn't be placed** (Feral Charge, Ghost Wolf): taken from the spellbook when the game doesn't hand them over.
-- **Camping items**: the Mana Well, the Fermenter and the Alchemy Laboratory are on the usable items wheel, no longer among the mana potions.
-- **Lua errors**: none any more in Edit Mode at each buff, or opening the game functions' list with some other addons.
+## What's new in 1.28.3
+- **The game's own round menus** (pet orders, pet spells, the hunter's aspects): every button works again while one is open, in a fight too, and B closes it. With *Let go of the stick to use*, a mini wheel on the stick or a party spell on a button, only the sticks worked: B didn't close the menu, and Start did nothing.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
