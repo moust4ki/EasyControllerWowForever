@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.28.2
+
+Bugs you reported, fixed.
+
+- **Main menu** (reported on a Steam Deck): L1 / R1 change its pages again, and its D-pad shortcuts
+  (sit...) answer again. The addon could put its own buttons back while the menu was open.
+- **Macros and profiles** (reported, issue 23): macros on the gamepad bar stay after switching profiles
+  and back. They weren't recorded before: macros already lost have to be put back once.
+- **Characters with the same first name**: when the game gives a character's first name only at login,
+  two of them no longer share one profile (wheels gone, another character's buttons on the bars).
+- **Let go to use**: letting go of the right stick works right after logging in, or with a controller
+  turned on later, without a `/reload`.
+- **Use the highest ranks**: the spellbook's button no longer says everything is at its highest rank
+  when it isn't. It waits for the game to load the spells' ranks, and says how many it checked and
+  what it couldn't change.
+- **Chat preview** (reported, issue 22): a long message scrolls line by line while you type, its end
+  always in view.
+- **Cooldown on replaced buttons** (reported, issue 19): a spell, an item or a macro put on A, B, X, Y
+  or the D-pad shows its cooldown.
+- **Red when out of range** (reported, issue 18): also with *Triggers: press to switch*.
+- **Healer/Buff mode**: Dispel Magic and Holy Shock are in the Party/Healer list.
+- **Spells that couldn't be placed** (reported: Feral Charge, Ghost Wolf): a spell the game doesn't
+  hand over by itself is taken from the spellbook, like when you drag it.
+- **Camping items**: the Mana Well, the Fermenter and the Alchemy Laboratory are on the usable items
+  wheel, no longer among the mana potions.
+- **Edit Mode** (reported, issue 32): no more Lua error at each buff while it is open.
+- **Settings** (reported, issue 33): no more Lua error opening the game functions' list with some other
+  addons.
+
 ## 1.28.1
 
 - **X attacks only the chosen target** (reported: X still attacked an enemy, after a fight): since

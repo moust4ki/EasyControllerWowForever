@@ -445,7 +445,7 @@ controller.
 
 Home › Gamepad › Red when out of range: the whole spell turns red on the gamepad bar and on the
 extra buttons when the target is out of range (too far, or too close for a hunter's shots), instead of
-the game's small red dot only.
+the game's small red dot only. With *Triggers: press to switch* too, on the bar switched on.
 
 ### X attacks only the chosen target
 
@@ -610,7 +610,8 @@ kind can be left out (Wheels › Consumables).
 ### Usable items wheel
 
 The same wheel for **every item of your bags you can use, the consumables aside** (they have their
-own wheel): a sleeping bag, a battle standard, a quest item to use somewhere, a quest's first page...
+own wheel): a sleeping bag, a battle standard, the camping items (Camp Chair, Mana Well...), a quest item
+to use somewhere, a quest's first page...
 Items you wear (a trinket in the bags) are left out: used from the bags, they would be put on. **Quest
 items first, then by name** (accents aside), one of each, 8 a page (LB / RB for more). Its own key: the
 Gamepad tab's Macros list (*Usable items wheel*), or *Escape > Key Bindings > AddOns*. It opens, aims
