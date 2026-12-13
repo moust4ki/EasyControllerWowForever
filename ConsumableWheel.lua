@@ -110,10 +110,6 @@ local DPAD_GLYPHS = { "DPAD_UP", "DPAD_RIGHT", "DPAD_DOWN", "DPAD_LEFT" }
 -- The right stick's direction keys (sent with the game's
 -- GamePadStickAxisButtons setting): letting the stick go casts
 local PARTY_STICK_KEYS = "PADRSTICKUP,PADRSTICKDOWN,PADRSTICKLEFT,PADRSTICKRIGHT,"
-local STICK_DIR_KEYS = {}
-for _, side in ipairs({ "L", "R" }) do
-    for _, dir in ipairs({ "UP", "DOWN", "LEFT", "RIGHT" }) do STICK_DIR_KEYS["PAD" .. side .. "STICK" .. dir] = true end
-end
 local TEX = "Interface\\AddOns\\EasyController\\textures\\"
 -- Slot `i` of a page of `n`: clockwise from the top, its angle (radians,
 -- clockwise from 12 o'clock) and its direction (x right, y up)
@@ -2694,7 +2690,7 @@ end
 -- setting in combat: turned on as the fight starts); the player's own
 -- value given back after. The other wheels let go to use (option): on
 -- while the option is. Kept on, they close the game's own flyouts as
--- soon as their stick moves: the shield below keeps them away meanwhile.
+-- soon as their stick moves: FlyoutKeys below keeps them from it.
 function W:StickKeys(on)
     if InCombatLockdown() then return end
     local s = settings()
@@ -2710,32 +2706,36 @@ function W:StickKeys(on)
         setCVar("GamePadStickAxisButtons", s.stickButtonsWas)
         s.stickButtonsWas = nil
     end
-    self:UpdateShield()
+    self:FlyoutKeys()
 end
 
 -- The game's flyouts (spells such as the hunter's aspects, the pet's): they
 -- close on any button, the stick's direction keys too. While those keys are
--- on by us and one of them is open, a frame of ours, above them, keeps the
--- direction keys from them (and lets every other button through, to the
--- bindings only: the flyout below never sees it)
+-- on by us, the flyout is told not to listen to the buttons: the stick aims,
+-- every button does its usual job. (A frame of ours above them kept the
+-- stick's keys away before. The game gives a listening frame every button
+-- and passes none on, whatever its handler returns, unless the frame has
+-- SetPropagateKeyboardInput(true), refused in combat: reported, no button
+-- worked while a flyout was open, not even Start.)
 local FLYOUTS = { "GamepadSpellFlyout", "GamepadPetActionFlyout", "GamepadPetSpellFlyout" }
 
--- So B no longer closed them (reported; it does without the addon). While
--- the shield is up, B is bound to a key of ours that presses the button the
--- flyout came from again, as the game closes it: hidden any other way, the
--- game would still think it open. Set by a secure snippet as the flyout
--- shows, in combat too.
+-- B, which closed them too, is bound to a key of ours meanwhile: it presses
+-- the button the flyout came from again, as the game closes it (hidden any
+-- other way, the game would still think it open). All in a secure snippet
+-- as the flyout shows, after the game's own code: in combat too.
 -- As it shows, its parent is that button; the game then swaps the two (and
 -- may tell of the show again): its name kept.
 -- The two class buttons (LB + LT, RB + RT) only get the press: the game
 -- releases them itself, and a release of ours with both still held would
 -- open the flyout again.
-local FLYOUT_SHOW = [[
+local FLYOUT_SHOWN = [[
+    local on = owner:GetAttribute("ck-on")
+    self:EnableGamePadButton(not on)
     local from = self:GetParent()
     local name = from and from:GetName()
     if name and name ~= "UIParent" then owner:SetAttribute("ck-opener", name) end
     name = owner:GetAttribute("ck-opener")
-    if not (name and owner:GetAttribute("ck-on")) then return end
+    if not (name and on) then return end
     local press = "/click " .. name .. " LeftButton true"
     if not strfind(name, "ClassAction") then
         press = press .. "\n/click " .. name .. " LeftButton false"
@@ -2745,12 +2745,12 @@ local FLYOUT_SHOW = [[
         owner:SetBindingClick(true, prefix .. "PAD2", "ControllerKeyboardFlyoutClose", "LeftButton")
     end
 ]]
-local FLYOUT_HIDE = "owner:ClearBindings()"
+local FLYOUT_HIDDEN = "owner:ClearBindings()"
 
--- Out of combat only (the stick's keys change only then): `on`, the shield
--- goes up with the flyouts
-function W:FlyoutKeys(on)
+-- Out of combat only (the stick's keys change only then)
+function W:FlyoutKeys()
     if InCombatLockdown() then return end
+    local on = settings().stickButtonsWas ~= nil
     local key = self.flyoutKey
     if not key then
         if not on then return end
@@ -2768,47 +2768,12 @@ function W:FlyoutKeys(on)
             local f = _G[name]
             if f and f.IsProtected and f:IsProtected() and not key.wrapped[name] then
                 key.wrapped[name] = true
-                SecureHandlerWrapScript(f, "OnShow", key, FLYOUT_SHOW)
-                SecureHandlerWrapScript(f, "OnHide", key, FLYOUT_HIDE)
+                SecureHandlerWrapScript(f, "OnShow", key, "return nil, true", FLYOUT_SHOWN)
+                SecureHandlerWrapScript(f, "OnHide", key, FLYOUT_HIDDEN)
             end
         end
     end
     key:SetAttribute("ck-on", on and true or nil)
-end
-
-function W:FlyoutOpen()
-    for _, name in ipairs(FLYOUTS) do
-        local f = _G[name]
-        if f and f.IsShown and f:IsShown() then return true end
-    end
-    return false
-end
-
-function W:UpdateShield()
-    local shield = self.shield
-    if not shield then
-        shield = CK.NewFrame("Frame", nil, UIParent)
-        shield:SetFrameStrata("FULLSCREEN_DIALOG")
-        shield:SetSize(1, 1)
-        shield:SetPoint("CENTER")
-        shield:Hide()
-        shield:SetScript("OnGamePadButtonDown", function(_, key) return not STICK_DIR_KEYS[key] end)
-        shield:SetScript("OnShow", function(f) if f.EnableGamePadButton then pcall(f.EnableGamePadButton, f, true) end end)
-        shield:SetScript("OnHide", function(f) if f.EnableGamePadButton then pcall(f.EnableGamePadButton, f, false) end end)
-        self.shield = shield
-    end
-    for _, name in ipairs(FLYOUTS) do
-        local f = _G[name]
-        if f and f.HookScript and not (self.hookedFlyouts or {})[name] then
-            self.hookedFlyouts = self.hookedFlyouts or {}
-            self.hookedFlyouts[name] = true
-            f:HookScript("OnShow", function() W:UpdateShield() end)
-            f:HookScript("OnHide", function() W:UpdateShield() end)
-        end
-    end
-    local on = settings().stickButtonsWas ~= nil
-    self:FlyoutKeys(on)
-    shield:SetShown(on and self:FlyoutOpen())
 end
 
 -- A party spell on a button (this character's, its profile in use)
@@ -2858,7 +2823,7 @@ function W:RestoreSettings()
         for cvar, value in pairs(s.camera) do setCVar(cvar, value) end
         s.camera = nil
     end
-    self:UpdateShield()
+    self:FlyoutKeys()
 end
 
 -- The action the Gamepad tab puts on an input ("wheel:consumables",
