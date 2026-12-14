@@ -317,9 +317,11 @@ The paddles have the four layers: alone, LT, RT, LT + RT. When a paddle is press
 the triggers held from the game's secure code (the gamepad's state, or the modifier a trigger adds)
 and runs that layer's **spell, item, macro or wheel**; a layer with nothing does nothing. This works
 whether or not the key a paddle sends comes with the triggers' modifiers (Steam Input's keyboard keys
-may come without them). A game function (run / walk, map...) is a key binding and needs a key of its
-own: the trigger must be a modifier in the game's gamepad settings, so the key changes with it (turn
-on **RT as a modifier** in Home › Gamepad), or the layers share it. Spells are cast by their name
+may come without them). A game function (run / walk, map...) is a key binding, which the game only runs
+from a key of its own: the trigger must be a modifier in the game's gamepad settings (turn on **RT as a
+modifier** in Home › Gamepad), or its layers share the game function. While such a trigger is held, the
+paddle's key is given to what you put on that layer, so it works too when the key comes without the
+modifier; a layer where you put nothing then keeps what the paddle does alone. Spells are cast by their name
 (with the rank you chose), like a macro: shapeshift forms such as Ghost Wolf cast too.
 
 L3 / R3 can be shown too (Home › Gamepad), with what the game does with them (autorun, ping...) or what
@@ -427,9 +429,9 @@ you let go. The back paddles, L3 / R3 and the extra buttons follow the bar on.
 (on by default) brings the top bar back when a fight ends; off, a bar stays on until you press its
 trigger again. A game window, the panel or the chat keyboard get their buttons back while open.
 
-Limits: the game's class actions (LT + LB, RT + RB) still need the trigger held; a game function put on
-a bar button used while holding a trigger counts as a press alone (the bar switches on when you let
-go); in combat, a game window opened while a bar is on doesn't get A, B, X, Y back until it closes.
+Limits: the game's class actions (LT + LB, RT + RB) still need the trigger held (they don't switch the
+bar); a game function put on a bar button used while holding a trigger counts as a press alone (the bar
+switches on when you let go); in combat, a game window opened while a bar is on doesn't get A, B, X, Y back until it closes.
 
 ### Extra buttons
 
