@@ -38,8 +38,14 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.28.3
-- **The game's own round menus** (pet orders, pet spells, the hunter's aspects): every button works again while one is open, in a fight too, and B closes it. With *Let go of the stick to use*, a mini wheel on the stick or a party spell on a button, only the sticks worked: B didn't close the menu, and Start did nothing.
+## What's new in 1.28.4
+Bugs you reported, fixed.
+
+- **Your buttons back to the game's in a fight**: when a fight started at the wrong moment (RB held for the game's targeting, one of the addon's wheels open, the chat keyboard or the panel just closed), some of your buttons stayed the game's own until it ended. They are now set again as the fight starts.
+- **Triggers: press to switch, with LB + LT and RB + RT**: opening the pet's wheel, the aspects or the game's other class menus no longer switches the bars.
+- **Triggers: press to switch, with a window open**: the bar you switched on is still on when you close the bags or another window, and the triggers are no longer the game's for a whole fight when a window was open as it started. Tapping RB while you hold a trigger no longer drops that trigger's bar either.
+- **Game windows left open with the pad back on your character** (Select): closing the addon's panel or the quick phrases meanwhile no longer leaves you with the game's buttons.
+- **Paddles with a game function**: a key binding on a paddle alone (hide the interface, the map, another addon's key...) no longer turns off what you put on LT and RT with that paddle, when the paddle sends a keyboard key.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)

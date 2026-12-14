@@ -1348,6 +1348,117 @@ function M:ApplyPaddle(input)
     if routed then routeKeys(input, key, taken) end
 end
 
+-- A paddle with a game function on a layer: its key can come without the
+-- triggers' modifiers (a keyboard key, see ROUTE), and a game function can't
+-- go through a router: alone it took the key in every layer (reported: the
+-- interface hidden with L4, the spells on LT + L4 and RT + L4 never cast).
+-- While the triggers are held, the key alone runs what it runs with their
+-- modifiers. The game tells them held, in a fight too, through the modifiers
+-- they add ([mod:alt]...); where it doesn't, the key is as it was. So it is
+-- in a layer with nothing of the player's: a jump on L4 alone still jumps
+-- while LT is held.
+local PADDLE_LAYER = [[
+    local layer = self:GetAttribute("ck-now") or ""
+    self:SetAttribute("ck-layer", layer)
+    for i = 1, self:GetAttribute("ck-n") or 0 do
+        local key = self:GetAttribute("ck-key-" .. i)
+        local click, command = self:GetAttribute("ck-click-" .. layer .. "-" .. i), self:GetAttribute("ck-cmd-" .. layer .. "-" .. i)
+        if click then
+            self:SetBindingClick(true, key, click, self:GetAttribute("ck-button-" .. layer .. "-" .. i))
+        elseif command then
+            self:SetBinding(true, key, command)
+        else
+            self:ClearBinding(key)
+        end
+    end
+]]
+-- (with the trigger toggle on, its layer instead: Toggle.lua)
+local PADDLE_STATE = [[
+    if self:GetAttribute("ck-toggle") then return end
+    self:SetAttribute("ck-now", newstate ~= "none" and newstate or nil)
+    self:RunAttribute("ck-set")
+]]
+local paddleLayers
+
+-- "[mod:shift,mod:alt] LTRT; [mod:shift] LT; [mod:alt] RT; none": both first
+function M:TriggerStates()
+    local states = {}
+    for _, layer in ipairs({ "LTRT", "LT", "RT" }) do
+        local mods = {}
+        for mod in self:ArrivalPrefix(layer):gmatch("(%u+)%-") do mods[#mods + 1] = "mod:" .. mod:lower() end
+        -- (a trigger that is no modifier: its layers share the other's key)
+        if #mods > 0 and self:SharedLayers(layer)[1] == layer then states[#states + 1] = "[" .. table.concat(mods, ",") .. "] " .. layer .. "; " end
+    end
+    return #states > 0 and table.concat(states) .. "none" or nil
+end
+
+-- After the paddles' keys are bound (it reads them), and once some are left
+-- to another addon. A paddle whose layers all go through its router needs
+-- nothing: it reads the triggers itself.
+function M:ApplyPaddleLayers()
+    if InCombatLockdown() then return end
+    local list, states = {}, self:TriggerStates()
+    for _, input in ipairs(states and self:Enabled() and M.INPUTS or {}) do
+        local key = input.paddle and self:InputKey(input)
+        local alone = key and self.bound[key]
+        local layers, differs = {}, false
+        for _, layer in ipairs(alone and M.LAYERS or {}) do
+            local prefix, shared, own = self:ArrivalPrefix(layer), self:SharedLayers(layer), false
+            for _, l in ipairs(shared) do own = own or self:Get(input.id, l) ~= nil end
+            if prefix ~= "" and shared[1] == layer and own then
+                layers[layer] = self.bound[prefix .. key]
+                if layers[layer] and not (alone:find("^CLICK ControllerKeyboardRouteButton")
+                    and layers[layer]:find("^CLICK ControllerKeyboardRouteButton")) then differs = true end
+            end
+        end
+        if differs then list[#list + 1] = { key = key, layers = layers } end
+    end
+    if #list == 0 and not paddleLayers then return end
+    local h = paddleLayers
+    if not h then
+        h = CK.NewFrame("Frame", "ControllerKeyboardPaddleLayers", UIParent, "SecureHandlerStateTemplate")
+        h:SetAttribute("ck-set", PADDLE_LAYER)
+        h:SetAttribute("_onstate-cktriggers", PADDLE_STATE)
+        paddleLayers = h
+    end
+    local was = self.applying
+    self.applying = true
+    ClearOverrideBindings(h)
+    h.keys = {}
+    for i, paddle in ipairs(list) do
+        h.keys[paddle.key] = i
+        h:SetAttribute("ck-key-" .. i, paddle.key)
+        for _, layer in ipairs({ "LT", "RT", "LTRT" }) do
+            local runs = paddle.layers[layer]
+            local name, button = (runs or ""):match("^CLICK ([^:]+):(.+)$")
+            h:SetAttribute("ck-click-" .. layer .. "-" .. i, name)
+            h:SetAttribute("ck-button-" .. layer .. "-" .. i, button)
+            h:SetAttribute("ck-cmd-" .. layer .. "-" .. i, not name and runs or nil)
+        end
+    end
+    h:SetAttribute("ck-n", #list)
+    local toggle = CK.Toggle and CK.Toggle.live and CK.Toggle:On() or false
+    h:SetAttribute("ck-toggle", toggle or nil)
+    if toggle then SecureHandlerSetFrameRef(CK.Toggle.header, "ck-paddles", h) end
+    if h.states ~= states then
+        h.states = states
+        if states then RegisterStateDriver(h, "cktriggers", states) else UnregisterStateDriver(h, "cktriggers") end
+    end
+    -- A trigger held now (or a bar switched on)
+    local now = toggle and CK.Toggle:Layer() or (states and h:GetAttribute("state-cktriggers")) or nil
+    h:SetAttribute("ck-now", now ~= "none" and now ~= "" and now or nil)
+    SecureHandlerExecute(h, [[ self:RunAttribute("ck-set") ]])
+    self.applying = was
+end
+
+-- A paddle's key on the layer of the triggers held (the repair leaves it)
+function M:PaddleLayerHolds(combo)
+    local h = paddleLayers
+    local i = h and h.keys and h.keys[combo]
+    local layer = i and h:GetAttribute("ck-layer") or ""
+    return layer ~= "" and (h:GetAttribute("ck-click-" .. layer .. "-" .. i) or h:GetAttribute("ck-cmd-" .. layer .. "-" .. i)) and true or false
+end
+
 ---------------------------------------------------------------------------
 -- The pad's own buttons with something of ours on them (a free button's
 -- spell, a replaced button's wheel...) go to a router too. Players saw a
@@ -1703,7 +1814,7 @@ end
 -- Ours taken off the keys another addon holds (out of combat)
 function M:Yield()
     if InCombatLockdown() or not owner or not next(self.foreign) then return end
-    local was = self.applying
+    local was, left = self.applying, false
     self.applying = true
     for key, f in pairs(self.foreign) do
         local ours = false
@@ -1721,8 +1832,10 @@ function M:Yield()
             self.yielded[key] = f.addon
             debugSay("%s left to %s", key, f.addon)
         end
+        if ours then left = true end
     end
     self.applying = was
+    if left then self:ApplyPaddleLayers() end
 end
 
 -- Ours were replaced (a gamepad window of the game rebinds the pad when it
@@ -1732,7 +1845,7 @@ function M:Repair()
     if self.pending then return self:Apply() end
     self:Yield()
     for combo, want in pairs(self.bound) do
-        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) then
+        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) and not self:PaddleLayerHolds(combo) then
             return self:Apply()
         end
     end
@@ -1753,27 +1866,41 @@ end
 -- pages), the D-pad (sit...), B and R3. Ours set again while it was open
 -- went over them (reported on a Steam Deck: no more pages with L1 / R1, no
 -- more sitting with D-pad down)
+--
+-- A window only shown, the pad back on the character (Select: the game then
+-- drops its keys, GetActiveFrame still names it) is none: ours were left off
+-- after the panel or the phrases closed, the trigger toggle too
 function M:GameWindow()
     if GamepadRadial and GamepadRadial.IsShown and GamepadRadial:IsShown() then return true end
     local manager = GamepadMode and GamepadMode.FrameControlsManager
-    return manager and manager.GetActiveFrame and manager:GetActiveFrame() and true or false
+    if not manager or manager.isUIFocused == false then return false end
+    return manager.GetActiveFrame and manager:GetActiveFrame() and true or false
+end
+
+-- A wheel of ours open: its keys are over ours, which stay under them
+function M:WheelOpen()
+    return ControllerKeyboardWheel and ControllerKeyboardWheel:IsShown() and true or false
 end
 
 -- No gamepad window has the focus (the game's own HUD bindings are active)
 function M:CoreActive()
-    if self:GameWindow() then return false end
+    if self:GameWindow() or self:WheelOpen() then return false end
+    -- A fight starts: our windows close on that event, ours go back now
+    if self.fight then return true end
     -- The chat keyboard, the quick phrases or a wheel open: their keys stay
     -- theirs (reported: D-pad down given the phrases closed them instead of
     -- moving in them, ours set again over theirs)
     if CK.IsOpen and CK:IsOpen() then return false end
     if CK.Phrases and CK.Phrases:IsOpen() then return false end
-    if ControllerKeyboardWheel and ControllerKeyboardWheel:IsShown() then return false end
     return not (CK.Config and CK.Config:IsOpen())
 end
 
 function M:Apply()
     if InCombatLockdown() or not self:CoreActive() then
         self.pending = true
+        -- A wheel of ours: ours stay under its keys (it may stay open into a
+        -- fight, and close in it), set again once it closes
+        if self:WheelOpen() and not self:GameWindow() then return end
         -- Our panel, keyboard...: its buttons back to it. Not for a window
         -- of the game: its binding sets go over ours (the latest priority
         -- binding wins) and give its keys back when it closes, in combat
@@ -1782,6 +1909,7 @@ function M:Apply()
         -- game's own after the bags or the loot until the fight ended)
         if not self:GameWindow() then self:Release() end
         if CK.Toggle then CK.Toggle:Apply() end
+        self:ApplyPaddleLayers()
         return
     end
     self.pending = false
@@ -1818,6 +1946,7 @@ function M:Apply()
     end
     -- The trigger toggle's keys over ours (it reads what we bound)
     if CK.Toggle then CK.Toggle:Apply() end
+    self:ApplyPaddleLayers()
     -- The panel's shortcut held: its second button left to the game
     if self.suspended then self:Suspend(self.suspended) end
     self:UpdateMarks()
@@ -1913,6 +2042,7 @@ end
 function M:Suspend(key)
     if InCombatLockdown() or not (owner and key) then return end
     self.suspended = key
+    self.suspendedOff = { bound = self.bound[key], taken = self.taken[key] }
     if self.bound[key] then
         SetOverrideBinding(owner, false, key, nil)
         self.bound[key] = nil
@@ -1924,10 +2054,63 @@ function M:Suspend(key)
     if CK.Toggle then CK.Toggle:Unbind(key) end
 end
 
+-- The shortcut's first button is LB / RB, and the second one runs through
+-- its router, which reads the shoulders held: nothing to take off (no key
+-- changed while a shoulder is held, and none missing if a fight starts then)
+local SHOULDERS = { PADLSHOULDER = true, PADRSHOULDER = true }
+function M:KnowsHold(hold, press)
+    if not SHOULDERS[hold] then return false end
+    for _, input in ipairs(M.INPUTS) do
+        if input.bar and not input.paddle and self:InputKey(input) == press then
+            return self.padRouted[input.id] and true or false
+        end
+    end
+    return false
+end
+
+-- One of ours set again on its key, as it was
+local function rebind(o, priority, record, key, value)
+    if not value or record[key] then return end
+    local name, button = value:match("^CLICK ([^:]+):(.+)$")
+    if name then
+        SetOverrideBindingClick(o, priority, key, name, button)
+    else
+        bindCommand(o, priority, key, value)
+    end
+    record[key] = value
+end
+
+-- Only that key set again: all of them, and a trigger held was forgotten
+-- (the trigger toggle: its bar gone while LT was still held)
 function M:Resume()
-    if not self.suspended then return end
-    self.suspended = nil
-    self:Apply()
+    local key, off = self.suspended, self.suspendedOff
+    if not key then return end
+    self.suspended, self.suspendedOff = nil, nil
+    if not off or self.pending or self.foreign[key] or InCombatLockdown() or not self:CoreActive() then
+        return self:Apply()
+    end
+    self.applying = true
+    rebind(owner, false, self.bound, key, off.bound)
+    rebind(takeOwner, true, self.taken, key, off.taken)
+    if CK.Toggle then CK.Toggle:Rebind() end
+    self.applying = false
+    self:Repair()
+end
+
+-- A fight starts: the bindings lock right after this event, until it ends.
+-- What was off or replaced just now is set again at once (reported: the
+-- game's own buttons "randomly" in combat, until the fight ended): the
+-- shortcut's second button while its first one was held (RB, the game's
+-- targeting, held as the fight starts), ours waiting for one of our windows
+-- to close, or for the repair a moment later.
+function M:FightStarts()
+    if InCombatLockdown() or not owner then return end
+    self.fight = true
+    self:Resume()
+    if self:CoreActive() then self:Repair() end
+    if CK.Toggle then CK.Toggle:FightStarts() end
+    -- (our windows close on the same event, before or after this)
+    C_Timer.After(0, function() M.fight = nil end)
 end
 
 function M:IsOurs(key)
@@ -2204,6 +2387,7 @@ function M:Init()
     local events = CreateFrame("Frame")
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    events:RegisterEvent("PLAYER_REGEN_DISABLED")
     events:RegisterEvent("CVAR_UPDATE")
     -- A gamepad connected: the triggers' indexes the routers read
     pcall(events.RegisterEvent, events, "GAME_PAD_CONNECTED")
@@ -2213,6 +2397,7 @@ function M:Init()
     pcall(events.RegisterEvent, events, "UPDATE_SHAPESHIFT_FORMS")
     pcall(events.RegisterEvent, events, "UPDATE_BONUS_ACTIONBAR")
     events:SetScript("OnEvent", function(_, event, name)
+        if event == "PLAYER_REGEN_DISABLED" then return M:FightStarts() end
         if event == "UPDATE_BONUS_ACTIONBAR" then
             if CK.Config and CK.Config:IsOpen() and not InCombatLockdown() then CK.Config:Render() end
             return

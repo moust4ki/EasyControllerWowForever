@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.28.4
+
+Bugs you reported, fixed.
+
+- **Your buttons back to the game's in a fight** (reported): when a fight started at the wrong moment,
+  some of your buttons stayed the game's own until it ended. It happened with RB held for the game's
+  targeting (D-pad down), with one of the addon's wheels open, or with the chat keyboard, the quick
+  phrases or the panel just closed. They are now set again as the fight starts.
+- **Triggers: press to switch, with LB + LT and RB + RT** (reported): opening the pet's wheel, the
+  aspects or the game's other class menus no longer switches the bars.
+- **Triggers: press to switch, with a window open**: the bar you switched on is still on when you close
+  the bags or another window, and the triggers are no longer the game's for a whole fight when a
+  window was open as it started. Tapping RB while you hold a trigger no longer drops that trigger's
+  bar either.
+- **Game windows left open with the pad back on your character** (Select): closing the addon's panel or
+  the quick phrases meanwhile no longer leaves you with the game's buttons.
+- **Paddles with a game function** (reported, issue 35): a key binding on a paddle alone (hide the
+  interface, the map, another addon's key...) no longer turns off what you put on LT and RT with that
+  paddle, when the paddle sends a keyboard key. It relies on the modifiers your triggers have in the
+  game's gamepad settings.
+
 ## 1.28.3
 
 - **The game's own round menus** (the pet's orders, its spells, the hunter's aspects): every button
