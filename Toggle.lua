@@ -102,6 +102,12 @@ local APPLY = [[
     self:SetAttribute("ck-layer", layer)
     if layer == self:GetAttribute("ck-bound") then return end
     self:SetAttribute("ck-bound", layer)
+    -- The paddles whose keys change with the layer (Mapping.lua)
+    local paddles = self:GetFrameRef("ck-paddles")
+    if paddles and paddles:GetAttribute("ck-toggle") then
+        paddles:SetAttribute("ck-now", layer)
+        paddles:RunAttribute("ck-set")
+    end
     local n = self:GetAttribute("ck-n") or 0
     for i = 1, n do self:ClearBinding(self:GetAttribute("ck-key-" .. i)) end
     if layer == "" then return end

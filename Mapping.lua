@@ -1348,6 +1348,117 @@ function M:ApplyPaddle(input)
     if routed then routeKeys(input, key, taken) end
 end
 
+-- A paddle with a game function on a layer: its key can come without the
+-- triggers' modifiers (a keyboard key, see ROUTE), and a game function can't
+-- go through a router: alone it took the key in every layer (reported: the
+-- interface hidden with L4, the spells on LT + L4 and RT + L4 never cast).
+-- While the triggers are held, the key alone runs what it runs with their
+-- modifiers. The game tells them held, in a fight too, through the modifiers
+-- they add ([mod:alt]...); where it doesn't, the key is as it was. So it is
+-- in a layer with nothing of the player's: a jump on L4 alone still jumps
+-- while LT is held.
+local PADDLE_LAYER = [[
+    local layer = self:GetAttribute("ck-now") or ""
+    self:SetAttribute("ck-layer", layer)
+    for i = 1, self:GetAttribute("ck-n") or 0 do
+        local key = self:GetAttribute("ck-key-" .. i)
+        local click, command = self:GetAttribute("ck-click-" .. layer .. "-" .. i), self:GetAttribute("ck-cmd-" .. layer .. "-" .. i)
+        if click then
+            self:SetBindingClick(true, key, click, self:GetAttribute("ck-button-" .. layer .. "-" .. i))
+        elseif command then
+            self:SetBinding(true, key, command)
+        else
+            self:ClearBinding(key)
+        end
+    end
+]]
+-- (with the trigger toggle on, its layer instead: Toggle.lua)
+local PADDLE_STATE = [[
+    if self:GetAttribute("ck-toggle") then return end
+    self:SetAttribute("ck-now", newstate ~= "none" and newstate or nil)
+    self:RunAttribute("ck-set")
+]]
+local paddleLayers
+
+-- "[mod:shift,mod:alt] LTRT; [mod:shift] LT; [mod:alt] RT; none": both first
+function M:TriggerStates()
+    local states = {}
+    for _, layer in ipairs({ "LTRT", "LT", "RT" }) do
+        local mods = {}
+        for mod in self:ArrivalPrefix(layer):gmatch("(%u+)%-") do mods[#mods + 1] = "mod:" .. mod:lower() end
+        -- (a trigger that is no modifier: its layers share the other's key)
+        if #mods > 0 and self:SharedLayers(layer)[1] == layer then states[#states + 1] = "[" .. table.concat(mods, ",") .. "] " .. layer .. "; " end
+    end
+    return #states > 0 and table.concat(states) .. "none" or nil
+end
+
+-- After the paddles' keys are bound (it reads them), and once some are left
+-- to another addon. A paddle whose layers all go through its router needs
+-- nothing: it reads the triggers itself.
+function M:ApplyPaddleLayers()
+    if InCombatLockdown() then return end
+    local list, states = {}, self:TriggerStates()
+    for _, input in ipairs(states and self:Enabled() and M.INPUTS or {}) do
+        local key = input.paddle and self:InputKey(input)
+        local alone = key and self.bound[key]
+        local layers, differs = {}, false
+        for _, layer in ipairs(alone and M.LAYERS or {}) do
+            local prefix, shared, own = self:ArrivalPrefix(layer), self:SharedLayers(layer), false
+            for _, l in ipairs(shared) do own = own or self:Get(input.id, l) ~= nil end
+            if prefix ~= "" and shared[1] == layer and own then
+                layers[layer] = self.bound[prefix .. key]
+                if layers[layer] and not (alone:find("^CLICK ControllerKeyboardRouteButton")
+                    and layers[layer]:find("^CLICK ControllerKeyboardRouteButton")) then differs = true end
+            end
+        end
+        if differs then list[#list + 1] = { key = key, layers = layers } end
+    end
+    if #list == 0 and not paddleLayers then return end
+    local h = paddleLayers
+    if not h then
+        h = CK.NewFrame("Frame", "ControllerKeyboardPaddleLayers", UIParent, "SecureHandlerStateTemplate")
+        h:SetAttribute("ck-set", PADDLE_LAYER)
+        h:SetAttribute("_onstate-cktriggers", PADDLE_STATE)
+        paddleLayers = h
+    end
+    local was = self.applying
+    self.applying = true
+    ClearOverrideBindings(h)
+    h.keys = {}
+    for i, paddle in ipairs(list) do
+        h.keys[paddle.key] = i
+        h:SetAttribute("ck-key-" .. i, paddle.key)
+        for _, layer in ipairs({ "LT", "RT", "LTRT" }) do
+            local runs = paddle.layers[layer]
+            local name, button = (runs or ""):match("^CLICK ([^:]+):(.+)$")
+            h:SetAttribute("ck-click-" .. layer .. "-" .. i, name)
+            h:SetAttribute("ck-button-" .. layer .. "-" .. i, button)
+            h:SetAttribute("ck-cmd-" .. layer .. "-" .. i, not name and runs or nil)
+        end
+    end
+    h:SetAttribute("ck-n", #list)
+    local toggle = CK.Toggle and CK.Toggle.live and CK.Toggle:On() or false
+    h:SetAttribute("ck-toggle", toggle or nil)
+    if toggle then SecureHandlerSetFrameRef(CK.Toggle.header, "ck-paddles", h) end
+    if h.states ~= states then
+        h.states = states
+        if states then RegisterStateDriver(h, "cktriggers", states) else UnregisterStateDriver(h, "cktriggers") end
+    end
+    -- A trigger held now (or a bar switched on)
+    local now = toggle and CK.Toggle:Layer() or (states and h:GetAttribute("state-cktriggers")) or nil
+    h:SetAttribute("ck-now", now ~= "none" and now ~= "" and now or nil)
+    SecureHandlerExecute(h, [[ self:RunAttribute("ck-set") ]])
+    self.applying = was
+end
+
+-- A paddle's key on the layer of the triggers held (the repair leaves it)
+function M:PaddleLayerHolds(combo)
+    local h = paddleLayers
+    local i = h and h.keys and h.keys[combo]
+    local layer = i and h:GetAttribute("ck-layer") or ""
+    return layer ~= "" and (h:GetAttribute("ck-click-" .. layer .. "-" .. i) or h:GetAttribute("ck-cmd-" .. layer .. "-" .. i)) and true or false
+end
+
 ---------------------------------------------------------------------------
 -- The pad's own buttons with something of ours on them (a free button's
 -- spell, a replaced button's wheel...) go to a router too. Players saw a
@@ -1703,7 +1814,7 @@ end
 -- Ours taken off the keys another addon holds (out of combat)
 function M:Yield()
     if InCombatLockdown() or not owner or not next(self.foreign) then return end
-    local was = self.applying
+    local was, left = self.applying, false
     self.applying = true
     for key, f in pairs(self.foreign) do
         local ours = false
@@ -1721,8 +1832,10 @@ function M:Yield()
             self.yielded[key] = f.addon
             debugSay("%s left to %s", key, f.addon)
         end
+        if ours then left = true end
     end
     self.applying = was
+    if left then self:ApplyPaddleLayers() end
 end
 
 -- Ours were replaced (a gamepad window of the game rebinds the pad when it
@@ -1732,7 +1845,7 @@ function M:Repair()
     if self.pending then return self:Apply() end
     self:Yield()
     for combo, want in pairs(self.bound) do
-        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) then
+        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) and not self:PaddleLayerHolds(combo) then
             return self:Apply()
         end
     end
@@ -1796,6 +1909,7 @@ function M:Apply()
         -- game's own after the bags or the loot until the fight ended)
         if not self:GameWindow() then self:Release() end
         if CK.Toggle then CK.Toggle:Apply() end
+        self:ApplyPaddleLayers()
         return
     end
     self.pending = false
@@ -1832,6 +1946,7 @@ function M:Apply()
     end
     -- The trigger toggle's keys over ours (it reads what we bound)
     if CK.Toggle then CK.Toggle:Apply() end
+    self:ApplyPaddleLayers()
     -- The panel's shortcut held: its second button left to the game
     if self.suspended then self:Suspend(self.suspended) end
     self:UpdateMarks()
