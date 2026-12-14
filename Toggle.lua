@@ -280,7 +280,9 @@ function T:Apply()
     h:SetAttribute("ck-rb", M.padIndex("PADRSHOULDER"))
     for i, name in ipairs(FLYOUTS) do
         local flyout = _G[name]
-        if not (flyout and pcall(SecureHandlerSetFrameRef, h, "ck-flyout" .. i, flyout)) then
+        -- (a protected frame only: the code above couldn't read another in a fight)
+        local readable = flyout and flyout.IsProtected and flyout:IsProtected()
+        if not (readable and pcall(SecureHandlerSetFrameRef, h, "ck-flyout" .. i, flyout)) then
             h:SetAttribute("frameref-ck-flyout" .. i, nil)
         end
     end
