@@ -1369,7 +1369,8 @@ function C:Init()
         -- press opens the panel only), back once it is released
         local M = CK.Mapping
         if IsKeyDown(chord.hold) then
-            if not M.suspended and M:IsOurs(chord.press) and not InCombatLockdown() then M:Suspend(chord.press) end
+            if not M.suspended and M:IsOurs(chord.press) and not InCombatLockdown()
+                and not M:KnowsHold(chord.hold, chord.press) and C:GameIsFree() then M:Suspend(chord.press) end
         elseif M.suspended then
             M:Resume()
         end

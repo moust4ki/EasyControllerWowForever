@@ -1753,27 +1753,41 @@ end
 -- pages), the D-pad (sit...), B and R3. Ours set again while it was open
 -- went over them (reported on a Steam Deck: no more pages with L1 / R1, no
 -- more sitting with D-pad down)
+--
+-- A window only shown, the pad back on the character (Select: the game then
+-- drops its keys, GetActiveFrame still names it) is none: ours were left off
+-- after the panel or the phrases closed, the trigger toggle too
 function M:GameWindow()
     if GamepadRadial and GamepadRadial.IsShown and GamepadRadial:IsShown() then return true end
     local manager = GamepadMode and GamepadMode.FrameControlsManager
-    return manager and manager.GetActiveFrame and manager:GetActiveFrame() and true or false
+    if not manager or manager.isUIFocused == false then return false end
+    return manager.GetActiveFrame and manager:GetActiveFrame() and true or false
+end
+
+-- A wheel of ours open: its keys are over ours, which stay under them
+function M:WheelOpen()
+    return ControllerKeyboardWheel and ControllerKeyboardWheel:IsShown() and true or false
 end
 
 -- No gamepad window has the focus (the game's own HUD bindings are active)
 function M:CoreActive()
-    if self:GameWindow() then return false end
+    if self:GameWindow() or self:WheelOpen() then return false end
+    -- A fight starts: our windows close on that event, ours go back now
+    if self.fight then return true end
     -- The chat keyboard, the quick phrases or a wheel open: their keys stay
     -- theirs (reported: D-pad down given the phrases closed them instead of
     -- moving in them, ours set again over theirs)
     if CK.IsOpen and CK:IsOpen() then return false end
     if CK.Phrases and CK.Phrases:IsOpen() then return false end
-    if ControllerKeyboardWheel and ControllerKeyboardWheel:IsShown() then return false end
     return not (CK.Config and CK.Config:IsOpen())
 end
 
 function M:Apply()
     if InCombatLockdown() or not self:CoreActive() then
         self.pending = true
+        -- A wheel of ours: ours stay under its keys (it may stay open into a
+        -- fight, and close in it), set again once it closes
+        if self:WheelOpen() and not self:GameWindow() then return end
         -- Our panel, keyboard...: its buttons back to it. Not for a window
         -- of the game: its binding sets go over ours (the latest priority
         -- binding wins) and give its keys back when it closes, in combat
@@ -1913,6 +1927,7 @@ end
 function M:Suspend(key)
     if InCombatLockdown() or not (owner and key) then return end
     self.suspended = key
+    self.suspendedOff = { bound = self.bound[key], taken = self.taken[key] }
     if self.bound[key] then
         SetOverrideBinding(owner, false, key, nil)
         self.bound[key] = nil
@@ -1924,10 +1939,63 @@ function M:Suspend(key)
     if CK.Toggle then CK.Toggle:Unbind(key) end
 end
 
+-- The shortcut's first button is LB / RB, and the second one runs through
+-- its router, which reads the shoulders held: nothing to take off (no key
+-- changed while a shoulder is held, and none missing if a fight starts then)
+local SHOULDERS = { PADLSHOULDER = true, PADRSHOULDER = true }
+function M:KnowsHold(hold, press)
+    if not SHOULDERS[hold] then return false end
+    for _, input in ipairs(M.INPUTS) do
+        if input.bar and not input.paddle and self:InputKey(input) == press then
+            return self.padRouted[input.id] and true or false
+        end
+    end
+    return false
+end
+
+-- One of ours set again on its key, as it was
+local function rebind(o, priority, record, key, value)
+    if not value or record[key] then return end
+    local name, button = value:match("^CLICK ([^:]+):(.+)$")
+    if name then
+        SetOverrideBindingClick(o, priority, key, name, button)
+    else
+        bindCommand(o, priority, key, value)
+    end
+    record[key] = value
+end
+
+-- Only that key set again: all of them, and a trigger held was forgotten
+-- (the trigger toggle: its bar gone while LT was still held)
 function M:Resume()
-    if not self.suspended then return end
-    self.suspended = nil
-    self:Apply()
+    local key, off = self.suspended, self.suspendedOff
+    if not key then return end
+    self.suspended, self.suspendedOff = nil, nil
+    if not off or self.pending or self.foreign[key] or InCombatLockdown() or not self:CoreActive() then
+        return self:Apply()
+    end
+    self.applying = true
+    rebind(owner, false, self.bound, key, off.bound)
+    rebind(takeOwner, true, self.taken, key, off.taken)
+    if CK.Toggle then CK.Toggle:Rebind() end
+    self.applying = false
+    self:Repair()
+end
+
+-- A fight starts: the bindings lock right after this event, until it ends.
+-- What was off or replaced just now is set again at once (reported: the
+-- game's own buttons "randomly" in combat, until the fight ended): the
+-- shortcut's second button while its first one was held (RB, the game's
+-- targeting, held as the fight starts), ours waiting for one of our windows
+-- to close, or for the repair a moment later.
+function M:FightStarts()
+    if InCombatLockdown() or not owner then return end
+    self.fight = true
+    self:Resume()
+    if self:CoreActive() then self:Repair() end
+    if CK.Toggle then CK.Toggle:FightStarts() end
+    -- (our windows close on the same event, before or after this)
+    C_Timer.After(0, function() M.fight = nil end)
 end
 
 function M:IsOurs(key)
@@ -2204,6 +2272,7 @@ function M:Init()
     local events = CreateFrame("Frame")
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    events:RegisterEvent("PLAYER_REGEN_DISABLED")
     events:RegisterEvent("CVAR_UPDATE")
     -- A gamepad connected: the triggers' indexes the routers read
     pcall(events.RegisterEvent, events, "GAME_PAD_CONNECTED")
@@ -2213,6 +2282,7 @@ function M:Init()
     pcall(events.RegisterEvent, events, "UPDATE_SHAPESHIFT_FORMS")
     pcall(events.RegisterEvent, events, "UPDATE_BONUS_ACTIONBAR")
     events:SetScript("OnEvent", function(_, event, name)
+        if event == "PLAYER_REGEN_DISABLED" then return M:FightStarts() end
         if event == "UPDATE_BONUS_ACTIONBAR" then
             if CK.Config and CK.Config:IsOpen() and not InCombatLockdown() then CK.Config:Render() end
             return

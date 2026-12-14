@@ -39,16 +39,36 @@ end
 -- A trigger's button: down, its bar held; up, a press alone switches its
 -- bar on or off. Both pressed together (one down while the other is, no
 -- other button): once both are let go, the bottom bar on, or the top bar
--- back if it was on (reported: the bar of one of them came on instead)
+-- back if it was on (reported: the bar of one of them came on instead).
+-- With LB / RB (the game's class actions: LT + LB the pet's wheel, the
+-- aspects...) it is no press alone (reported: the pet's wheel opened, the
+-- bars switched with it): a shoulder held on the press or the release, or
+-- the wheel it opened still there. A window of the game with the pad
+-- ("ck-off"): the triggers are not ours.
 local TRIGGER = [[
+    if owner:GetAttribute("ck-off") then
+        owner:SetAttribute("ck-held-LT", nil)
+        owner:SetAttribute("ck-held-RT", nil)
+        owner:SetAttribute("ck-both", nil)
+        return false
+    end
     local t = self:GetAttribute("ck-trigger")
     local other = t == "LT" and "RT" or "LT"
+    local state = GetGamePadState()
+    local pad = state and state.buttons
+    local lb, rb = owner:GetAttribute("ck-lb"), owner:GetAttribute("ck-rb")
+    local withShoulder = pad and ((lb and pad[lb]) or (rb and pad[rb]))
+    for i = 1, 3 do
+        local flyout = owner:GetFrameRef("ck-flyout" .. i)
+        if flyout and flyout:IsShown() then withShoulder = true end
+    end
     if down then
         owner:SetAttribute("ck-held-" .. t, true)
-        owner:SetAttribute("ck-used-" .. t, nil)
+        owner:SetAttribute("ck-used-" .. t, withShoulder and true or nil)
         if owner:GetAttribute("ck-held-" .. other) then owner:SetAttribute("ck-both", true) end
     else
         owner:SetAttribute("ck-held-" .. t, nil)
+        if withShoulder then owner:SetAttribute("ck-used-" .. t, true) end
         if owner:GetAttribute("ck-both") then
             if not owner:GetAttribute("ck-held-" .. other) then
                 owner:SetAttribute("ck-both", nil)
@@ -178,8 +198,18 @@ function T:SetTarget(slot, input, layer)
     h:SetAttribute("ck-" .. layer .. "-" .. slot, value)
 end
 
--- Out of combat, after the mapping's bindings (it calls this): off, or a
--- window has the focus: nothing bound; on: the triggers and what each layer
+-- The game's own wheels its class actions open (ClassActionFlyout.lua)
+local FLYOUTS = { "GamepadSpellFlyout", "GamepadPetActionFlyout", "GamepadPetSpellFlyout" }
+
+-- A window of the game where the triggers are the game's: its action bar
+-- editor (held, they choose the bar a spell is put on)
+local function triggersWanted()
+    local wanted = GamepadMode and GamepadMode.GetOverrideAllowLeftRightModifiers
+    return wanted and wanted() and true or false
+end
+
+-- Out of combat, after the mapping's bindings (it calls this): off, or one
+-- of our windows open: nothing bound; on: the triggers and what each layer
 -- runs, then the layer on bound again
 function T:Apply()
     if InCombatLockdown() then
@@ -193,6 +223,18 @@ function T:Apply()
         self:Build()
     end
     local h = self.header
+    -- A window of the game with the pad, or a wheel of ours: their keys are
+    -- set over ours, which stay under them. Taken off, the triggers were the
+    -- game's for a whole fight when it closed in one (the bags, the loot
+    -- open as a mob attacks), as the buttons were before 1.25.2
+    if self.live and self:On() and not triggersWanted() and (M:GameWindow() or M:WheelOpen()) then
+        -- (set again once it closes, by the mapping's repair)
+        M.pending = true
+        h:SetAttribute("ck-off", M:GameWindow() and not M.fight or nil)
+        return
+    end
+    h:SetAttribute("ck-off", nil)
+    self.live = nil
     ClearOverrideBindings(h)
     h:SetAttribute("ck-bound", nil)
     h:SetAttribute("ck-held-LT", nil)
@@ -228,6 +270,15 @@ function T:Apply()
         end
     end
     h:SetAttribute("ck-n", n)
+    h:SetAttribute("ck-lb", M.padIndex("PADLSHOULDER"))
+    h:SetAttribute("ck-rb", M.padIndex("PADRSHOULDER"))
+    for i, name in ipairs(FLYOUTS) do
+        local flyout = _G[name]
+        if not (flyout and pcall(SecureHandlerSetFrameRef, h, "ck-flyout" .. i, flyout)) then
+            h:SetAttribute("frameref-ck-flyout" .. i, nil)
+        end
+    end
+    self.live = true
     for t, key in pairs(TRIGGERS) do
         for _, prefix in ipairs(PREFIXES) do
             SetOverrideBindingClick(h, true, prefix .. key, self.triggers[t]:GetName(), "LeftButton")
@@ -255,6 +306,22 @@ function T:Unbind(key)
     for _, prefix in ipairs(PREFIXES) do
         if self.keys[prefix .. key] then SetOverrideBinding(self.header, true, prefix .. key, nil) end
     end
+end
+
+-- That key again (Mapping:Resume), the triggers held as they are
+function T:Rebind()
+    if not (self.header and self.live) or InCombatLockdown() then return end
+    SecureHandlerExecute(self.header, [[
+        self:SetAttribute("ck-bound", nil)
+        self:RunAttribute("ck-apply")
+    ]])
+end
+
+-- A fight starts, a window of the game open: it may close in the fight, the
+-- triggers are ours again then
+function T:FightStarts()
+    if not self.header or InCombatLockdown() then return end
+    self.header:SetAttribute("ck-off", nil)
 end
 
 -- A key the header binds while a bar is on (the mapping's repair leaves it)
@@ -803,6 +870,10 @@ function T:Init()
     end
     if EventRegistry and EventRegistry.RegisterCallback then
         EventRegistry:RegisterCallback("Gamepad.RefreshFrameFocus", function() C_Timer.After(0, refresh) end, T)
+    end
+    -- The game's action bar editor takes the triggers, then gives them back
+    if GamepadMode and GamepadMode.SetOverrideAllowLeftRightModifiers then
+        hooksecurefunc(GamepadMode, "SetOverrideAllowLeftRightModifiers", refresh)
     end
     hooksecurefunc(CK.Config, "Open", refresh)
     hooksecurefunc(CK.Config, "Close", refresh)
