@@ -2,9 +2,11 @@ local _, CK = ...
 local L = CK.L
 
 -- How the big wheels are drawn (asked: two looks, one setting for all of
--- them), made after our own mockups: "crown", sections around a disc, the
--- tabs in an arc above; "ring", round slots on a circle, the tabs in a row.
--- The textures are ours too (tools/look_textures.py). ConsumableWheel.lua
+-- them): "crown", sections around a ring, the tabs in an arc above; "ring",
+-- round slots on a circle, the tabs in a row. The crown is our wheel made to
+-- go with the game's own (asked: the stone ring, the double lines), its
+-- middle wider; every text is in the game's font and yellow, as its wheel's
+-- labels (asked). The textures are ours (tools/look_textures.py). ConsumableWheel.lua
 -- says what to show; here is where each thing goes, its buttons' places and
 -- sizes too ("Rect": the secure code puts them there).
 --
@@ -18,32 +20,41 @@ local TEX = "Interface\\AddOns\\EasyController\\textures\\"
 -- A round slot's size, drawn bigger or smaller by its scale
 local SLOT = 68
 local PILL_H, PILL_PAD, PILL_MAX = 39, 17, 230
--- Each tab of the crown's arc: its angle
-local STEP = 0.245
+-- Each tab of the crown's arc: its angle; a share of its band and its end:
+-- their size (tools/look_textures.py)
+local STEP, BAND = 0.235, 78
+-- LB and RB at the ends: inside the band (asked; the game draws them half as
+-- wide again as they are high)
+local KEYS = 20
+-- The game's yellow (NORMAL_FONT_COLOR), its white
+local YELLOW, WHITE = { 1, 0.82, 0 }, { 1, 1, 1 }
+X.YELLOW, X.WHITE = YELLOW, WHITE
 
 -- r: the slots' circle; say: the phrases' (the ring's dots); slot / aimed:
 -- a slot's size; hit: its button's; tip / tipSay: the pointer's middle;
 -- name: the width of the middle's texts, room: the height they have there;
--- title: its height, with tabs and without; tabs: their height (the ring) or radius (the crown); help: the
--- bottom line's height
+-- title: its height, with tabs and without; tabs: their height (the ring) or
+-- radius (the crown); help: the bottom line's height; size: how wide the
+-- crown's textures are drawn
 local GEO = {
     ring = { r = 174, say = 128, slot = 68, aimed = 88, hit = 84, tip = 116, tipSay = 108, name = 190, room = 150, nameSay = 180,
         title = 243, titleAlone = 243, tabs = 281, tab = 34, tabOn = 44, help = -246, helpUnder = -290 },
-    crown = { r = 163, say = 163, slot = 56, aimed = 60, hit = 96, tip = 92, tipSay = 92, name = 142, room = 116, nameSay = 142,
-        title = 317, titleAlone = 247, tabs = 270, tab = 39, tabOn = 49, help = -250 },
+    crown = { r = 167, say = 167, slot = 56, aimed = 60, hit = 96, tip = 101, tipSay = 101, name = 142, room = 116, nameSay = 142,
+        title = 335, titleAlone = 260, tabs = 283, tab = 37, tabOn = 45, help = -264, size = 548 },
 }
 
 -- The crown's aimed section, cut to its first one (tools/look_textures.py
--- prints these): { width, height, x, y } from the wheel's centre, y up
+-- prints these): { width, height, x, y } from the wheel's centre, y up, in
+-- its texels
 local CUT = {
     [1] = { 512, 512, 0, 0 },
-    [2] = { 512, 256, 0, 113 },
-    [3] = { 512, 256, 0, 139 },
-    [4] = { 512, 256, 0, 149 },
-    [5] = { 512, 256, 0, 154 },
-    [6] = { 256, 256, 0, 157 },
-    [7] = { 256, 256, 0, 158 },
-    [8] = { 256, 256, 0, 159 },
+    [2] = { 512, 256, 0, 111 },
+    [3] = { 512, 256, 0, 136 },
+    [4] = { 512, 256, 0, 145 },
+    [5] = { 256, 256, 0, 150 },
+    [6] = { 256, 128, 0, 152 },
+    [7] = { 256, 128, 0, 153 },
+    [8] = { 256, 128, 0, 154 },
 }
 
 function X:Key()
@@ -69,8 +80,9 @@ end
 -- What is written under an icon (asked: with "let go to use", what is aimed
 -- at is used, so it has to be known before): made at this size, drawn
 -- bigger the fewer they are; how wide it can be, by look and sections
-local CAPTION, CAPTION_GAP = 13, 3
-local function captionScale(n) return (n <= 4 and 15 or n <= 6 and 14 or 13) / CAPTION end
+-- (12: the size of the labels of the game's wheel)
+local CAPTION, CAPTION_GAP = 12, 3
+local function captionScale(n) return (n <= 4 and 14 or n <= 6 and 13 or 12) / CAPTION end
 local function captionWidth(n)
     if geo() == GEO.ring then return n >= 7 and 96 or 120 end
     return n >= 7 and 98 or n >= 5 and 108 or n >= 3 and 116 or 160
@@ -82,7 +94,7 @@ end
 local ruler
 local function pillWidth(text)
     if not ruler then
-        ruler = CK.ConfigKit.ChatText(UIParent, 17)
+        ruler = CK.ConfigKit.Text(UIParent, 15)
         ruler:Hide()
     end
     ruler:SetText(text)
@@ -157,18 +169,18 @@ function X:Build(view)
         if lines and fs.SetMaxLines then fs:SetMaxLines(lines) end
         return fs
     end
-    view.title = K.Text(view, 25, C.title)
+    view.title = K.Text(view, 22, YELLOW)
     view.title:SetJustifyH("CENTER")
-    view.name = centred(K.Text(view, 20, C.focusText), 190)
+    view.name = centred(K.Text(view, 16, YELLOW), 190)
     -- (a phrase: smaller, a long one smaller still, to its whole length)
-    view.words = centred(K.ChatText(view, 16, C.focusText), 190, 7)
-    view.small = centred(K.ChatText(view, 12, C.focusText), 190, 11)
+    view.words = centred(K.Text(view, 14, YELLOW), 190, 7)
+    view.small = centred(K.Text(view, 11, YELLOW), 190, 11)
     -- (an item's effect, a buff food's two)
-    view.count = centred(K.ChatText(view, 15, C.cream2), 190, 6)
+    view.count = centred(K.Text(view, 13, WHITE), 190, 6)
     -- (both smaller, when they would be taller than the middle)
-    view.name2 = centred(K.Text(view, 16, C.focusText), 190, 3)
-    view.count2 = centred(K.ChatText(view, 12, C.cream2), 190, 6)
-    view.help = K.ChatText(view, 15, C.cream)
+    view.name2 = centred(K.Text(view, 13, YELLOW), 190, 3)
+    view.count2 = centred(K.Text(view, 11, WHITE), 190, 7)
+    view.help = K.Text(view, 13, WHITE)
     view.help:SetJustifyH("CENTER")
 
     -- The tabs: their keys at both ends, the crown's band under them
@@ -176,8 +188,8 @@ function X:Build(view)
     view.rb = K.Text(view, 20, C.white)
     view.band, view.caps, view.tabs = {}, {}, {}
     for i = 1, 2 do
-        view.caps[i] = tex(view, "ck_look_cap", "BACKGROUND", 0)
-        view.caps[i]:SetSize(64, 64)
+        view.caps[i] = tex(view, "ck_look_cap", "BACKGROUND", 1)
+        view.caps[i]:SetSize(BAND, BAND)
     end
 end
 
@@ -245,7 +257,7 @@ function X:NewSegment(view)
     middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
     say.dot = tex(say, "ck_look_dot", "ARTWORK")
     say.dot:SetSize(12, 12)
-    seg.label = K.ChatText(say, 17, K.C.cream)
+    seg.label = K.Text(say, 15, YELLOW)
     seg.label:SetJustifyH("CENTER")
     seg.label:SetPoint("CENTER", 0, 0)
     say:Hide()
@@ -254,8 +266,8 @@ function X:NewSegment(view)
     -- Under the slot: its name, what it gives back
     local caption = CK.NewFrame("Frame", nil, view)
     caption:SetSize(10, 10)
-    seg.name = K.ChatText(caption, CAPTION, K.C.cream)
-    seg.gives = K.ChatText(caption, CAPTION, K.C.title)
+    seg.name = K.Text(caption, CAPTION, YELLOW)
+    seg.gives = K.Text(caption, CAPTION, WHITE)
     for _, fs in ipairs({ seg.name, seg.gives }) do
         fs:SetJustifyH("CENTER")
         fs:SetWordWrap(true)
@@ -322,14 +334,13 @@ local function write(seg, n, name, gives)
 end
 
 local function lightSay(seg, aimed)
-    local C = CK.ConfigKit.C
     if X:Key() == "ring" then
         for _, t in ipairs(seg.say.pill) do t:SetTexture(TEX .. (aimed and "ck_look_pill_on" or "ck_look_pill")) end
         seg.say.dot:SetTexture(TEX .. (aimed and "ck_look_dot_on" or "ck_look_dot"))
     end
     -- (dark on the gold pill, without its shadow)
     local dark = aimed and X:Key() == "ring"
-    local c = dark and { 0.165, 0.11, 0.03 } or aimed and C.focusText or C.cream
+    local c = dark and { 0.165, 0.11, 0.03 } or aimed and WHITE or YELLOW
     seg.label:SetTextColor(c[1], c[2], c[3])
     seg.label:SetShadowColor(0, 0, 0, dark and 0 or 0.9)
 end
@@ -402,13 +413,13 @@ function X:PaintTabs(tabs, wid)
     for i = 1, math.max(cells, #view.band) do
         if not view.band[i] then
             view.band[i] = tex(view, "ck_look_band", "BACKGROUND", 1)
-            view.band[i]:SetSize(85, 85)
+            view.band[i]:SetSize(BAND, BAND)
         end
         view.band[i]:SetShown(i <= cells)
     end
     if n == 0 then return end
-    view.lb:SetText(CK:GlyphMarkup("LB", 34))
-    view.rb:SetText(CK:GlyphMarkup("RB", 34))
+    view.lb:SetText(CK:GlyphMarkup("LB", KEYS))
+    view.rb:SetText(CK:GlyphMarkup("RB", KEYS))
     view.lb:ClearAllPoints()
     view.rb:ClearAllPoints()
     if ring then
@@ -443,8 +454,11 @@ function X:PaintTabs(tabs, wid)
     for side = 1, 2 do
         local way = side == 1 and -1 or 1
         polar(view.band[n + side], view, g.tabs, way * (half + 0.62 * STEP), true)
-        polar(view.caps[side], view, g.tabs, way * (half + 1.12 * STEP))
-        polar(side == 1 and view.lb or view.rb, view, g.tabs, way * (half + 1.165 * STEP))
+        -- (the cap: its right half round, so turned over at the left end)
+        local a = way * (half + 1.12 * STEP)
+        polar(view.caps[side], view, g.tabs, a)
+        view.caps[side]:SetRotation(-a + (way < 0 and math.pi or 0))
+        polar(side == 1 and view.lb or view.rb, view, g.tabs, a)
     end
 end
 
@@ -467,7 +481,7 @@ function X:Paint(pic)
         view.bg:SetSize(size, size)
     else
         view.bg:SetTexture(TEX .. format("ck_crown_%d", math.max(1, pic.n)))
-        view.bg:SetSize(512, 512)
+        view.bg:SetSize(g.size, g.size)
     end
     self.tall = 0
     for i, seg in ipairs(pic.segments) do
@@ -521,12 +535,12 @@ function X:Aim(i)
     if g == GEO.crown then
         -- Cut to section 1, so turned about its own centre, then put where
         -- that centre goes
-        local o = CUT[pic.n]
+        local o, k = CUT[pic.n], g.size / 512
         view.highlight:SetTexture(TEX .. format("ck_crown_on_%d", pic.n))
-        view.highlight:SetSize(o[1], o[2])
+        view.highlight:SetSize(o[1] * k, o[2] * k)
         view.highlight:ClearAllPoints()
-        view.highlight:SetPoint("CENTER", view, "CENTER", o[3] * math.cos(a) + o[4] * math.sin(a),
-            -o[3] * math.sin(a) + o[4] * math.cos(a))
+        view.highlight:SetPoint("CENTER", view, "CENTER", k * (o[3] * math.cos(a) + o[4] * math.sin(a)),
+            k * (o[4] * math.cos(a) - o[3] * math.sin(a)))
         view.highlight:SetRotation(-a)
     end
 end

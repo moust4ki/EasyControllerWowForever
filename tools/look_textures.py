@@ -2,7 +2,10 @@
 here from our own shapes as TGA files: nothing taken from the game or from
 another addon. Sizes are in UI units, 1 texel each for the 512 ones.
 
-  ck_crown_N.tga     (512)  N sections around the middle's disc (N = 1 to 8)
+  ck_crown_N.tga     (512)  N sections around the middle's ring (N = 1 to 8):
+                     our wheel (design/radial/wheel, made to go with the
+                     game's own), its middle wider for what is written there;
+                     drawn WHEEL units wide
   ck_crown_on_N.tga  its first section aimed at, cut and centred in a power of
                      2: turned about its own centre by the code
   ck_look_*.tga      the ring, its halo, slots, pills, dots, the pointer, the
@@ -14,24 +17,30 @@ another addon. Sizes are in UI units, 1 texel each for the 512 ones.
 Prints the Lua table of the cut sections (WheelLooks.lua's CUT).
 
 Usage:
-    pip install pillow
+    pip install pillow numpy
     python tools/look_textures.py
 """
 import math
 import re
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 DST = ROOT / "textures"
+SRC = ROOT / "design" / "radial" / "wheel"
 # Drawn this much bigger, then reduced: smooth edges
 SS = 4
 
-GOLD, BRONZE, BRONZE2, MUTED = "FFD24A", "7A5D36", "8A6A3E", "C9A25A"
-SECTION, AIMED, DARK, SLOT, GROUND = "231A11", "6B4A16", "17110B", "211810", "4A3210"
-# The crown: inner and outer edges, the gap between sections, the disc
-INNER, OUTER, GAP, DISC = 100, 223, 6, 90
+# (STONE: the wheel's ring, a little lighter: for thin lines)
+GOLD, STONE, MUTED = "FFD24A", "857760", "C9A25A"
+DARK, SLOT, GROUND = "14100B", "211810", "4A3210"
+# The crown: how wide its 512 texels are drawn, how much wider its middle's
+# ring is than in the pictures (texels), how dark what is inside it
+WHEEL, WIDER, INSIDE = 548, 24, 0.66
+# The band of its tabs: its middle's radius, its half height, a tab's angle
+BAND, HALF, STEP = 283, 33, 0.235
 
 
 def rgba(h, a=1.0):
@@ -95,16 +104,6 @@ def less(m, other):
     return ImageChops.subtract(m, other)
 
 
-def section(art, i, n, inset=0.0):
-    """Section i of n, its gap with its neighbours even from edge to edge."""
-    inner, outer, gap = INNER + inset, OUTER - inset, GAP / 2 + inset
-    if n == 1:
-        return less(art.mask(circle(outer)), art.mask(circle(inner)))
-    a, half = i * 2 * math.pi / n, math.pi / n
-    return art.mask(arc(outer, a - half + gap / outer, a + half - gap / outer)
-                    + arc(inner, a + half - gap / inner, a - half + gap / inner))
-
-
 def pow2(n):
     p = 1
     while p < n:
@@ -112,28 +111,64 @@ def pow2(n):
     return p
 
 
+def pixels(name):
+    """A picture, its colours multiplied by its alpha (for the mixes)."""
+    v = np.asarray(Image.open(SRC / name).convert("RGBA")).astype(float) / 255
+    v[..., :3] *= v[..., 3:]
+    return v
+
+
+def picture(v):
+    a = v[..., 3:]
+    rgb = np.where(a > 0, v[..., :3] / np.maximum(a, 1e-6), 0)
+    return Image.fromarray((np.clip(np.concatenate([rgb, a], axis=2), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def at(v, x, y):
+    """The picture at (x, y) from its middle, y up: between its texels."""
+    u, w = np.clip(x + 255.5, 0, 510.999), np.clip(255.5 - y, 0, 510.999)
+    i, j = u.astype(int), w.astype(int)
+    fx, fy = (u - i)[..., None], (w - j)[..., None]
+    return ((v[j, i] * (1 - fx) + v[j, i + 1] * fx) * (1 - fy)
+            + (v[j + 1, i] * (1 - fx) + v[j + 1, i + 1] * fx) * fy)
+
+
+def wider(v, n):
+    """The wheel of n sections with its middle WIDER: the ring and the edges
+    kept as thick as they are, only the sections' insides made shorter."""
+    y, x = np.mgrid[0:512, 0:512].astype(float)
+    x, y = x - 255.5, 255.5 - y
+    r, a = np.hypot(x, y), np.arctan2(x, y)
+    # The ring with its edges (52 to 80), moved out; what is inside it; the
+    # sections' insides (to 208)
+    rs = np.where(r < 52 + WIDER, r * 52 / (52 + WIDER),
+                  np.where(r < 80 + WIDER, r - WIDER,
+                           np.where(r < 208, 80 + (r - 80 - WIDER) * 128 / (128 - WIDER), r)))
+    if n > 1:
+        # From the nearest line between two sections: the line as thick as it
+        # is along its whole length
+        step = 2 * math.pi / n
+        line = np.floor(a / step) * step + step / 2
+        off = a - line
+        away = r * np.sin(off)
+        width = np.minimum(13, rs * math.sin(step / 2))
+        near = np.arcsin(np.clip(width / np.maximum(r, 1), 0, 1))
+        near0 = np.arcsin(np.clip(width / np.maximum(rs, 1), 0, 1))
+        inside = near0 + (np.abs(off) - near) * (step / 2 - near0) / np.maximum(step / 2 - near, 1e-6)
+        a = line + np.where(np.abs(away) < width, np.arcsin(np.clip(away / np.maximum(rs, 1), -1, 1)), np.sign(off) * inside)
+    return at(v, rs * np.sin(a), rs * np.cos(a)), r
+
+
 def crown():
     lines = []
     for n in range(1, 9):
-        art = Art(512)
-        art.paint(art.mask(circle(OUTER + 5)), rgba("0E0A06", 0.55))
-        for i in range(n):
-            whole, inside = section(art, i, n), section(art, i, n, 1.7)
-            art.paint(inside, rgba(SECTION, 0.94))
-            art.paint(less(whole, inside), rgba(BRONZE))
-        disc = art.mask(circle(DISC))
-        art.paint(disc, rgba(MUTED))
-        art.paint(art.mask(circle(DISC - 2.6)), rgba(DARK))
-        save(art.done(), f"ck_crown_{n}")
+        v, r = wider(pixels(f"wheel_bg_{n}.png"), n)
+        # Inside the ring: darker, for the words
+        dark = INSIDE * np.clip(61 + WIDER - r, 0, 1)[..., None]
+        ground = np.concatenate([np.full(v.shape[:2] + (3,), 8 / 255) * dark, dark], axis=2)
+        save(picture(v + ground * (1 - v[..., 3:])), f"ck_crown_{n}")
 
-        on = Art(512)
-        whole, inside = section(on, 0, n), section(on, 0, n, 3.4)
-        on.glow(whole, rgba(GOLD, 0.35), 5)
-        # (the glow stays outside the section)
-        on.img.putalpha(less(on.img.getchannel("A"), whole))
-        on.paint(whole, rgba(GOLD))
-        on.paint(inside, rgba(AIMED))
-        img = on.done()
+        img = picture(wider(pixels(f"wheel_sel_{n}.png"), n)[0])
         x0, y0, x1, y1 = img.getchannel("A").point(lambda v: 255 if v > 2 else 0).getbbox()
         w, h = pow2(x1 - x0), pow2(y1 - y0)
         left, top = (x0 + x1 - w) // 2, (y0 + y1 - h) // 2
@@ -179,7 +214,7 @@ def halo():
 
 def ring():
     art = Art(512)
-    art.paint(less(art.mask(circle(175)), art.mask(circle(173))), rgba(BRONZE))
+    art.paint(less(art.mask(circle(175)), art.mask(circle(173))), rgba(STONE))
     save(art.done(), "ck_look_ring")
 
 
@@ -204,18 +239,46 @@ def pill(name, edge, fill):
     save(art.done(), name)
 
 
+def edge():
+    """The wheel's outer edge, from outside in: its colours by the distance
+    (texels of the picture), read where nothing else is (a section's middle)."""
+    v = pixels("wheel_bg_8.png")
+    far = np.arange(0, 12, 0.125)
+    return far, at(v, np.zeros_like(far), 229.5 - far)
+
+
+def edged(e):
+    """Dark inside, the wheel's edge around it; e: how far inside (units)."""
+    far, v = edge()
+    k = WHEEL / 512
+    inside = np.array([*(int(DARK[i:i + 2], 16) / 255 for i in (0, 2, 4)), 1]) * 0.94
+    out = np.stack([np.interp(e / k, far, v[:, c]) for c in range(4)], axis=-1)
+    # (9 texels of edge, then the inside)
+    mix = np.clip((e / k - 8.5) / 1.5, 0, 1)[..., None]
+    return (out * (1 - mix) + inside * mix) * np.clip(e + 0.5, 0, 1)[..., None]
+
+
+def reduced(v, k):
+    h, w = v.shape[0] // k, v.shape[1] // k
+    return picture(v.reshape(h, k, w, k, 4).mean(axis=(1, 3)))
+
+
 def band():
-    """The crown's tabs' band: one tab's share of it, and its round end."""
-    r, half, step = 270, 29.75, 0.245
-    art = Art(128, 85)
-    up = [(x, y - r) for x, y in arc(r + half, -step / 2 - 0.004, step / 2 + 0.004)]
-    down = [(x, y - r) for x, y in arc(r - half, step / 2 + 0.004, -step / 2 - 0.004)]
-    art.paint(art.mask(up + down), rgba(BRONZE))
-    up = [(x, y - r) for x, y in arc(r + half - 1.7, -step / 2 - 0.004, step / 2 + 0.004)]
-    down = [(x, y - r) for x, y in arc(r - half + 1.7, step / 2 + 0.004, -step / 2 - 0.004)]
-    art.paint(art.mask(up + down), rgba(DARK))
-    save(art.done(), "ck_look_band")
-    rim("ck_look_cap", 128, 64, half, 1.7, BRONZE, rgba(DARK))
+    """The crown's tabs' band: one tab's share of it (its sides a little over
+    its neighbours': no line between them), and its round end (the half at
+    its right, turned by the code)."""
+    n = 128 * SS
+    side = 2 * (HALF + 6)
+    y, x = np.mgrid[0:n, 0:n].astype(float)
+    x, y = ((x + 0.5) / n - 0.5) * side, (0.5 - (y + 0.5) / n) * side
+    r, a = np.hypot(x, y + BAND), np.arctan2(x, y + BAND)
+    v = edged(HALF - np.abs(r - BAND))
+    v[np.abs(a) > STEP / 2 + 0.0008] = 0
+    save(reduced(v, SS), "ck_look_band")
+    v = edged(HALF - np.hypot(x, y))
+    v[x < -0.2] = 0
+    save(reduced(v, SS), "ck_look_cap")
+    print(f"band and cap: {side} units")
 
 
 # ---------------------------------------------------------------------------
@@ -434,9 +497,10 @@ def emote_icon(i, size):
 
 
 def card(look):
-    """The whole wheel, its third slot aimed at: 660 units in 256 texels,
+    """The whole wheel, its third slot aimed at: 690 units in 256 texels,
     drawn twice as big."""
-    units, low = 660, 40
+    units, low = 690, 40
+    k = 512 / units
     art = Art(512, units)
     icons = []
 
@@ -444,41 +508,48 @@ def card(look):
         art.paint(art.mask(circle(r, x, y)), rgba(color))
         art.paint(art.mask(circle(r - edge, x, y)), rgba(inside))
     if look == "crown":
-        half = (TABS - 1) / 2 * 0.245 + 0.16
-        for grow, color in ((32, BRONZE), (28, DARK)):
-            art.paint(art.mask([(x, y - low) for x, y in arc(270 + grow, -half, half) + arc(270 - grow, half, -half)]), rgba(color))
-            for side in (-1, 1):
-                art.paint(art.mask(circle(grow, 270 * math.sin(side * half), 270 * math.cos(half) - low)), rgba(color))
+        # The wheel's own textures, smaller
+        base = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+
+        def put(name, x, y, size, turn=0):
+            img = Image.open(DST / f"{name}.tga").convert("RGBA")
+            img = img.resize((round(size * k), round(size * k * img.height / img.width)), Image.LANCZOS)
+            img = img.rotate(math.degrees(turn), Image.BICUBIC, expand=True)
+            base.alpha_composite(img, (round(256 + x * k - img.width / 2), round(256 - (y - low) * k - img.height / 2)))
+        half, side = (TABS - 1) / 2 * STEP, 2 * (HALF + 6)
+        ends = [(way * (half + 0.62 * STEP), way) for way in (-1, 1)]
+        for a in [(i - (TABS - 1) / 2) * STEP for i in range(TABS)] + [e[0] for e in ends]:
+            put("ck_look_band", BAND * math.sin(a), BAND * math.cos(a), side, -a)
+        for a, way in ends:
+            a += way * 0.5 * STEP
+            put("ck_look_cap", BAND * math.sin(a), BAND * math.cos(a), side, -a + (math.pi if way < 0 else 0))
+        put("ck_crown_8", 0, 0, WHEEL)
+        on = Image.open(DST / "ck_crown_on_8.tga")
+        put("ck_crown_on_8", 143 * WHEEL / 512, 0, on.width * WHEEL / 512, -math.pi / 2)
         for i in range(TABS):
-            a = (i - (TABS - 1) / 2) * 0.245
+            a = (i - (TABS - 1) / 2) * STEP
             on = i == 1
-            disc(270 * math.sin(a), 270 * math.cos(a) - low, 25 if on else 19, 5 if on else 3, GOLD if on else BRONZE, GROUND if on else DARK)
+            disc(BAND * math.sin(a), BAND * math.cos(a) - low, 25 if on else 19, 5 if on else 3, GOLD if on else STONE, GROUND if on else DARK)
         for i in range(8):
-            a, part, inside = i * math.pi / 4, [], []
-            for inset, out in ((0, part), (7 if i == 2 else 3, inside)):
-                h, u, v = math.pi / 8, INNER + inset, OUTER - inset
-                g = 4 + inset
-                out += arc(v, a - h + g / v, a + h - g / v) + arc(u, a + h - g / u, a - h + g / u)
-            art.paint(art.mask([(x, y - low) for x, y in part]), rgba(GOLD if i == 2 else BRONZE))
-            art.paint(art.mask([(x, y - low) for x, y in inside]), rgba(AIMED if i == 2 else SECTION))
-            icons.append((163 * math.sin(a), 163 * math.cos(a) - low, 62, i))
-        disc(0, -low, DISC, 5, MUTED, DARK)
+            a = i * math.pi / 4
+            icons.append((167 * math.sin(a), 167 * math.cos(a) - low, 62, i))
+        base.alpha_composite(art.done())
+        img = base
     else:
         art.paint(art.mask(circle(250, 0, -low)), rgba("0E0A06", 0.6))
         for i in range(TABS):
             on = i == 1
-            disc((i - 2) * 52, 281 - low + 12, 26 if on else 19, 5 if on else 3, GOLD if on else BRONZE, GROUND if on else DARK)
+            disc((i - 2) * 52, 281 - low + 12, 26 if on else 19, 5 if on else 3, GOLD if on else STONE, GROUND if on else DARK)
         line = less(art.mask(circle(176, 0, -low)), art.mask(circle(172, 0, -low)))
-        art.paint(line, rgba(BRONZE))
+        art.paint(line, rgba(STONE))
         for i in range(8):
             a, on = i * math.pi / 4, i == 2
             x, y = 174 * math.sin(a), 174 * math.cos(a) - low
-            disc(x, y, 46 if on else 35, 7 if on else 4, GOLD if on else BRONZE2, SLOT)
+            disc(x, y, 46 if on else 35, 7 if on else 4, GOLD if on else STONE, SLOT)
             icons.append((x, y, 74 if on else 60, i))
         tip = [(124, 0), (104, 16), (104, -16)]
         art.paint(art.mask([(x, y - low) for x, y in tip]), rgba(GOLD))
-    img = art.done()
-    k = 512 / units
+        img = art.done()
     for x, y, size, i in icons:
         s = round(size * k)
         img.alpha_composite(emote_icon(i, s), (round(256 + x * k - s / 2), round(256 - y * k - s / 2)))
@@ -505,14 +576,14 @@ def main():
     crown()
     ring()
     halo()
-    rim("ck_look_rim", 128, 68, 34, 2, BRONZE2)
+    rim("ck_look_rim", 128, 68, 34, 2.4, STONE)
     rim("ck_look_rim_on", 128, 102, 34, 3.4, GOLD, None, (0.6, 5))
     pointer()
-    pill("ck_look_pill", BRONZE2, rgba(DARK, 0.92))
+    pill("ck_look_pill", STONE, rgba(DARK, 0.92))
     pill("ck_look_pill_on", GOLD, rgba(GOLD))
-    rim("ck_look_dot", 32, 12, 6, 1.7, BRONZE2, rgba(SLOT))
+    rim("ck_look_dot", 32, 12, 6, 1.7, STONE, rgba(SLOT))
     rim("ck_look_dot_on", 32, 12, 6, 1.7, GOLD, rgba(GOLD))
-    rim("ck_look_tab", 64, 34, 17, 1.7, BRONZE, rgba(DARK))
+    rim("ck_look_tab", 64, 34, 17, 1.7, STONE, rgba(DARK))
     rim("ck_look_tab_on", 128, 34 * 1.6, 17, 1.5, GOLD, rgba(GROUND), (0.5, 3.2))
     band()
     glyphs()

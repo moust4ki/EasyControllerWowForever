@@ -2408,7 +2408,7 @@ function W:PaintMiddle(i)
     local first = item or list[1]
     local say = first and first.kind == "say"
     -- Where a phrase goes, in the chat's colour for it
-    local line, lineColor = nil, C.cream2
+    local line, lineColor = nil, Looks.WHITE
     if say and CK.Phrases then
         local channel = self.frame:GetAttribute("ck-channel") or W.SayChannel()
         line = format(L.WHEEL_SENT_TO, CK.Phrases:ChannelName(channel))
@@ -2418,10 +2418,10 @@ function W:PaintMiddle(i)
         local ask = L.WHEEL_NOTHING_ANY
         if first and Looks.IsSay(first) then ask = L.WHEEL_NOTHING_SAY
         elseif first and first.emote then ask = L.WHEEL_NOTHING_EMOTE end
-        return Looks:Middle(ask, C.focusText, line or format(W.LetGo() and L.WHEEL_LETGO_HINT or L.MYWHEEL_NOTHING_HINT, W.StickWords()), lineColor)
+        return Looks:Middle(ask, Looks.YELLOW, line or format(W.LetGo() and L.WHEEL_LETGO_HINT or L.MYWHEEL_NOTHING_HINT, W.StickWords()), lineColor)
     end
     if Looks.IsSay(item) then
-        return Looks:Middle(item.text, C.focusText, line or L.PH_COMMAND, lineColor, true)
+        return Looks:Middle(item.text, Looks.YELLOW, line or L.PH_COMMAND, lineColor, true)
     end
     local off = entryState(item, InCombatLockdown()) == "off"
     if item.kind == "item" then
@@ -2434,7 +2434,7 @@ function W:PaintMiddle(i)
     else
         line = item.kind == "spell" and L.WHEEL_KIND_SPELL or L.WHEEL_KIND_MACRO
     end
-    Looks:Middle(W.EntryName(item) or "", off and C.help or C.focusText, line, lineColor)
+    Looks:Middle(W.EntryName(item) or "", off and C.help or Looks.YELLOW, line, lineColor)
 end
 
 ---------------------------------------------------------------------------
