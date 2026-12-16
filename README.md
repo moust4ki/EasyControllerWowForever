@@ -546,7 +546,10 @@ before):
   turned off), and with its bar (hidden in its Edit Mode); the extra buttons too;
 - low supplies and little room left can vibrate (Comfort › Vibrations).
 - **Poison menu** (rogues; Comfort › Bag counters › Poison menu, off by default): the poison
-  counters become one button, with the look of the poison closest to running out. A left click opens
+  counters become one button. Its number is the total of the poisons in your bags (1.28.5, reported);
+  its icon, glow and colour are those of the poison closest to running out, one rank looked at for
+  each kind (the strongest carried, among those followed): an older rank used up neither glows nor
+  vibrates while another of its kind is in the bags. A left click opens
   the list of every poison carried, a click on a poison shows your two weapons (right hand, left
   hand; the left one only when it holds a weapon), with the time left on their poison, and a click on
   a weapon applies it (the game's own item use, then the weapon slot, in one click; it asks before

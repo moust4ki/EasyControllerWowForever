@@ -6,18 +6,29 @@ local L = CK.L
 -- a click on one shows the two weapons, a click on a weapon applies it: the
 -- game's own way, the item used then the weapon's slot as its target, in
 -- one secure click. Open, chosen and closed by secure snippets, so it works
--- in combat too; what it holds changes out of combat only. Its glow and
--- count are those of the poison closest to running out. Off: one counter
--- a poison, as before.
+-- in combat too; what it holds changes out of combat only. Its count is
+-- all the poisons carried, its glow and icon those of the one closest to
+-- running out. Off: one counter a poison, as before.
 local P = {}
 CK.Poisons = P
 
 -- Strongest first, by kind: Instant, Deadly, Crippling, Mind-numbing, Wound
 -- (the rogue's in Supplies.REAGENTS, the powders apart)
-P.IDS = { 8928, 8927, 8926, 6950, 6949, 6947, 20844, 8985, 8984, 2893, 2892, 3776, 3775,
-    9186, 6951, 5237, 10922, 10921, 10920, 10918 }
-local RANK = {}
-for i, id in ipairs(P.IDS) do RANK[id] = i end
+local KINDS = {
+    { 8928, 8927, 8926, 6950, 6949, 6947 },
+    { 20844, 8985, 8984, 2893, 2892 },
+    { 3776, 3775 },
+    { 9186, 6951, 5237 },
+    { 10922, 10921, 10920, 10918 },
+}
+P.IDS = {}
+local RANK, KIND = {}, {}
+for kind, ids in ipairs(KINDS) do
+    for _, id in ipairs(ids) do
+        P.IDS[#P.IDS + 1] = id
+        RANK[id], KIND[id] = #P.IDS, kind
+    end
+end
 function P.IsPoison(id) return id ~= nil and RANK[id] ~= nil end
 
 local MAIN, OFF = INVSLOT_MAINHAND or 16, INVSLOT_OFFHAND or 17
@@ -48,17 +59,33 @@ P.WeaponIn = weaponIn
 
 ---------------------------------------------------------------------------
 -- What it holds: every poison counter ({ r, severity, level }), the menu's
--- (those carried, strongest first), and the bar's button for them all. It
--- looks like the worst of those followed: its icon, count, colour (the one
--- to buy); none low, the first followed; none followed, the first carried.
+-- (those carried, strongest first), and the bar's button for them all. Its
+-- count: all those carried. Its icon and colour: the worst of those followed
+-- (the one to buy); none low, the first; none followed, the first carried.
+-- One a kind is looked at, the strongest carried: an older rank used up for
+-- good isn't one to buy (reported: the button at 0, red, with the newer rank
+-- in the bags). None of the kind carried: it ran out, the worst there is.
+-- The poisons looked at are marked: the low stock vibration is for them only
+-- (Supplies:Refresh).
 ---------------------------------------------------------------------------
 function P:Group(poisons)
     table.sort(poisons, function(a, b) return RANK[a.r.id] < RANK[b.r.id] end)
-    local carried, all, worst = {}, {}, nil
+    local carried, all, count, has, looked, worst = {}, {}, 0, {}, {}, nil
     for _, p in ipairs(poisons) do
         all[p.r.id] = p
-        if p.r.count > 0 then carried[#carried + 1] = p end
-        if p.r.cfg.on and (not worst or p.severity > worst.severity) then worst = p end
+        if p.r.count > 0 then
+            carried[#carried + 1] = p
+            count = count + p.r.count
+            has[KIND[p.r.id]] = true
+        end
+    end
+    for _, p in ipairs(poisons) do
+        local kind = KIND[p.r.id]
+        -- (none of the kind carried: each of its ranks, all run out)
+        if p.r.cfg.on and (not has[kind] or p.r.count > 0 and not looked[kind]) then
+            looked[kind], p.looked = true, true
+            if not worst or p.severity > worst.severity then worst = p end
+        end
     end
     self.carried, self.all = carried, all
     local ids = {}
@@ -67,7 +94,7 @@ function P:Group(poisons)
     local look = worst or carried[1]
     if not look then return nil end
     return {
-        r = { key = "poisons", kind = "poisons", name = L.SUP_POISONS, icon = look.r.icon, count = look.r.count, cfg = look.r.cfg },
+        r = { key = "poisons", kind = "poisons", name = L.SUP_POISONS, icon = look.r.icon, count = count, cfg = look.r.cfg },
         severity = worst and worst.severity or 0, level = worst and worst.level or 0,
     }
 end

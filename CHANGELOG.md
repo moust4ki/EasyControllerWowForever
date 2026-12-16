@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.28.5
+
+- **Poison menu: the number on its button** (reported): it could show 0, in red, with poisons in your
+  bags, once an older rank had run out (Instant Poison used up, Instant Poison II carried). It is now
+  the total of all the poisons in your bags, in a fight too. The icon, the glow and the colour are
+  still those of the poison closest to running out, now with one rank looked at for each kind: the
+  strongest you carry. A kind you have none left of still glows red.
+- **Poison menu: the low stock vibration** follows the same rule: no more vibration for an older rank
+  running out with a newer one in your bags.
+
 ## 1.28.4
 
 Bugs you reported, fixed.

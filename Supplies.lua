@@ -481,18 +481,24 @@ function S:Refresh()
         local level = severity >= 1 and 2 or (severity > 0 and 1 or 0)
         -- Worse than before: a vibration (not when the addon starts)
         local before = self.levels[r.key]
-        if before and level > before and CK.Vibration and r.cfg.on then
-            CK.Vibration:Fire(r.kind == "bags" and "lowSpace" or "lowStock")
-        end
+        local worse = before ~= nil and level > before and r.cfg.on
         self.levels[r.key] = level
         if menu and PM.IsPoison(r.id) then
-            poisons[#poisons + 1] = { r = r, severity = severity, level = level }
+            poisons[#poisons + 1] = { r = r, severity = severity, level = level, worse = worse }
             at = at or #list + 1
-        elseif r.cfg.on then
-            list[#list + 1] = { r = r, severity = severity, level = level }
+        else
+            if worse and CK.Vibration then
+                CK.Vibration:Fire(r.kind == "bags" and "lowSpace" or "lowStock")
+            end
+            if r.cfg.on then list[#list + 1] = { r = r, severity = severity, level = level } end
         end
     end
     local group = menu and PM:Group(poisons)
+    -- A poison: for the ranks its button looks at (PM:Group), not an older
+    -- one running out with the newer in the bags
+    for _, p in ipairs(poisons) do
+        if p.worse and p.looked and CK.Vibration then CK.Vibration:Fire("lowStock") end
+    end
     if group then table.insert(list, at, group) end
 
     local size = SIZES[s.size] or SIZES[2]
