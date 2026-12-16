@@ -30,7 +30,7 @@ local GEO = {
     ring = { r = 174, say = 128, slot = 68, aimed = 88, hit = 84, tip = 116, tipSay = 108, name = 190, nameSay = 180,
         title = 243, titleAlone = 243, tabs = 281, tab = 34, tabOn = 44, help = -246 },
     crown = { r = 163, say = 163, slot = 56, aimed = 60, hit = 76, tip = 92, tipSay = 92, name = 142, nameSay = 142,
-        title = 309, titleAlone = 247, tabs = 270, tab = 39, tabOn = 49, help = -250 },
+        title = 317, titleAlone = 247, tabs = 270, tab = 39, tabOn = 49, help = -250 },
 }
 
 -- The crown's aimed section, cut to its first one (tools/look_textures.py
@@ -150,8 +150,9 @@ function X:Build(view)
     view.title = K.Text(view, 25, C.title)
     view.title:SetJustifyH("CENTER")
     view.name = centred(K.Text(view, 20, C.focusText), 190)
-    -- (a phrase: smaller, up to its whole length)
-    view.words = centred(K.ChatText(view, 16, C.focusText), 190, 9)
+    -- (a phrase: smaller, a long one smaller still, to its whole length)
+    view.words = centred(K.ChatText(view, 16, C.focusText), 190, 7)
+    view.small = centred(K.ChatText(view, 12, C.focusText), 190, 11)
     view.count = centred(K.ChatText(view, 15, C.cream2), 190, 3)
     view.help = K.ChatText(view, 15, C.cream)
     view.help:SetJustifyH("CENTER")
@@ -339,8 +340,8 @@ function X:PaintTabs(tabs, wid)
         view.band[i]:SetShown(i <= cells)
     end
     if n == 0 then return end
-    view.lb:SetText(CK:GlyphMarkup("LB", 28))
-    view.rb:SetText(CK:GlyphMarkup("RB", 28))
+    view.lb:SetText(CK:GlyphMarkup("LB", 34))
+    view.rb:SetText(CK:GlyphMarkup("RB", 34))
     view.lb:ClearAllPoints()
     view.rb:ClearAllPoints()
     if ring then
@@ -460,10 +461,10 @@ end
 function X:Middle(name, nameColor, line, lineColor, words)
     local view, g = self.view, geo()
     local width = self.pic and isSay(self.pic.list[1]) and g.nameSay or g.name
-    local top = words and view.words or view.name
-    view.name:SetShown(not words)
-    view.words:SetShown(words and true or false)
-    top:SetWidth(width)
+    local long = words and #(name or "") > 100
+    local top = long and view.small or words and view.words or view.name
+    for _, fs in ipairs({ view.name, view.words, view.small }) do fs:SetShown(fs == top) end
+    top:SetWidth(long and width + 10 or width)
     view.count:SetWidth(width)
     top:SetText(name or "")
     view.count:SetText(line or "")

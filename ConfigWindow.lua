@@ -40,8 +40,9 @@ local function settings() return CK.db.settings end
 -- second A does it; B, a move or 4 s let it go), a short message in the
 -- help bar's crumb (cyan, 1.8 s)
 ---------------------------------------------------------------------------
-function C:Arm(id)
-    self.armed = id
+-- (`key`: the button it was asked with, A unless said)
+function C:Arm(id, key)
+    self.armed, self.armKey = id, key or "A"
     self.armToken = (self.armToken or 0) + 1
     local token = self.armToken
     C_Timer.After(4, function()
@@ -1086,7 +1087,7 @@ function C:Press(name)
             return self:Render()
         end
         if name == "LB" or name == "RB" then return end
-        if name ~= "A" then self:Disarm() end
+        if name ~= self.armKey then self:Disarm() end
     end
     local page = self:Page()
     if page:Press(name) then return end

@@ -1146,7 +1146,7 @@ local function phraseRows(b)
                     Config:Disarm()
                     T:SetPhrase(lang, i, "")
                 else
-                    Config:Arm(id)
+                    Config:Arm(id, "Y")
                 end
             end,
             yVerb = Config:IsArmed(id) and L.LBL_PRESS_AGAIN or L.V_DELETE })
