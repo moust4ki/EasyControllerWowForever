@@ -54,8 +54,7 @@ local TOTEM = {
     ringAtlas = "UI-HUD-UnitFrame-TotemFrame",
     mask = "CircleMask",
 }
-local ICON_GAP = 2          -- between the level box and the icons
-local CONTROL_GAP = 4       -- between the game's crowd control icons and ours
+local ICON_GAP = 2          -- between the level box (or a stun) and the icons
 -- From one icon to the next (asked: closer than the game's 37 px buttons
 -- side by side: their 30 px rings 4 px apart)
 local ICON_STEP = 34
@@ -72,6 +71,15 @@ end
 local function call(f, ...)
     if not f then return false end
     return pcall(f, ...)
+end
+
+-- A frame of the game's shown: true, false, or "hidden" (the game hides the
+-- answer)
+local function isShown(f)
+    if type(f) ~= "table" then return false end
+    local ok, shown = call(f.IsShown, f)
+    if ok and secret(shown) then return "hidden" end
+    return ok and shown == true
 end
 
 -- An atlas of the game's: its size, when it has it
@@ -138,11 +146,32 @@ function T.HawkIn(have, duration, length, icon, slot)
     return "hidden"
 end
 
+-- The slots that hold a hawk, by the game's own icons (its TotemFrame, under
+-- the pet's frame: a button for each one there, with its slot): they know in
+-- combat too. Nil: they don't say (another addon stopped them).
+function T.ActiveSlots()
+    local frame = TotemFrame
+    if type(frame) ~= "table" then return nil end
+    local ok, listens = call(frame.IsEventRegistered, frame, "PLAYER_TOTEM_UPDATE")
+    if not ok or plain(listens) ~= true then return nil end
+    local buttons = { call(frame.GetChildren, frame) }
+    if buttons[1] ~= true then return nil end
+    local active = {}
+    for i = 2, #buttons do
+        local shown, slot = isShown(buttons[i]), plain(buttons[i].slot)
+        if shown == "hidden" then return nil end
+        if shown and type(slot) == "number" then active[slot] = true end
+    end
+    return active
+end
+
 -- The hawks now: { slot, shown (true or "hidden"), have, name, start,
--- length, icon, duration }. A hidden one only when the game can show or
--- hide it itself (SetAlphaFromBoolean).
+-- length, icon, duration }. One the game hides: there if its own icons say
+-- so (reported: a hawk over kept its place, empty); if they don't, only when
+-- the game can show or hide it itself (SetAlphaFromBoolean).
 function T.Hawks(canHide)
     local out = {}
+    local active
     local ok, slots = call(GetNumTotemSlots)
     slots = ok and plain(slots) or 0
     for slot = 1, math.min(type(slots) == "number" and slots or 0, MAX_TOTEMS) do
@@ -150,6 +179,10 @@ function T.Hawks(canHide)
         local okd, duration = call(GetTotemDuration, slot)
         duration = okd and duration or nil
         local hawk = got and T.HawkIn(have, duration, length, icon, slot)
+        if hawk == "hidden" then
+            active = active or T.ActiveSlots()
+            if active then hawk = active[slot] == true end
+        end
         if hawk == true or (hawk == "hidden" and canHide) then
             out[#out + 1] = { slot = slot, shown = hawk, have = have, name = name, start = start,
                 length = length, icon = icon, duration = duration }
@@ -293,15 +326,6 @@ function T.CastBar(uf)
     return type(casts) == "table" and casts or nil
 end
 
--- A frame of the plate's shown: true, false, or "hidden" (the game hides
--- the answer)
-local function isShown(f)
-    if type(f) ~= "table" then return false end
-    local ok, shown = call(f.IsShown, f)
-    if ok and secret(shown) then return "hidden" end
-    return ok and shown == true
-end
-
 -- The plate's level box, when shown at the right of the health bar (its
 -- anchor read, not its geometry): the one of every style, else Classic's
 -- own
@@ -440,12 +464,11 @@ end
 -- the level box, else of the health bar, centred on it. False: none.
 function T:PlaceIcons(uf, r)
     local f = self.Icons
-    local control = T.Control(uf)
-    local anchor = control or T.LevelBox(uf) or T.HealthBar(uf)
+    local anchor = T.Control(uf) or T.LevelBox(uf) or T.HealthBar(uf)
     if not anchor then return false end
     if f.anchor ~= anchor or f.ratio ~= r then
         f:ClearAllPoints()
-        f:SetPoint("LEFT", anchor, "RIGHT", (control and CONTROL_GAP or ICON_GAP) * r, 0)
+        f:SetPoint("LEFT", anchor, "RIGHT", ICON_GAP * r, 0)
         f.anchor, f.ratio = anchor, r
     end
     return true
@@ -712,7 +735,11 @@ function T:Diagnose()
         tostring(settings().thickness), tostring(settings().spacing), uf and T.PlateRatio(uf) or 1,
         tostring(uf and T.LevelBox(uf) ~= nil or false), tostring(uf and T.Control(uf) ~= nil or false)))
     local ok, slots = call(GetNumTotemSlots)
-    DEFAULT_CHAT_FRAME:AddMessage("  totem slots: " .. show(ok and slots or "?"))
+    local there = T.ActiveSlots()
+    local list = {}
+    for slot = 1, MAX_TOTEMS do if there and there[slot] then list[#list + 1] = slot end end
+    DEFAULT_CHAT_FRAME:AddMessage("  totem slots: " .. show(ok and slots or "?") .. ", by the game's icons: "
+        .. (there and "{" .. table.concat(list, " ") .. "}" or "?"))
     for slot = 1, math.min(type(plain(slots)) == "number" and slots or 0, MAX_TOTEMS) do
         local got, have, name, start, length, icon = call(GetTotemInfo, slot)
         local okd, duration = call(GetTotemDuration, slot)
@@ -745,6 +772,8 @@ function T:Init()
             end
         end
         T:Refresh()
+        -- (and at the next image: the game's own icons up to date by then)
+        if event == "PLAYER_TOTEM_UPDATE" then T.sinceLook = LOOK_EVERY end
     end)
     f:SetScript("OnUpdate", function(_, elapsed) T:Tick(elapsed) end)
     local s = CK.db and settings()
