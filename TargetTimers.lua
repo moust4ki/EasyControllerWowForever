@@ -328,18 +328,25 @@ end
 
 -- The plate's level box, when shown at the right of the health bar (its
 -- anchor read, not its geometry): the one of every style, else Classic's
--- own
+-- own. Only a plain answer rules one out (hidden, or at the left): when the
+-- game doesn't say, it is where Forever puts it (reported: on a new target,
+-- the first hawk behind the box).
+local LEVEL_BOXES = { "PlayerLevelDiffFrame", "LevelFrame" }
 function T.LevelBox(uf)
-    for _, key in ipairs({ "PlayerLevelDiffFrame", "LevelFrame" }) do
+    local unsure
+    for _, key in ipairs(LEVEL_BOXES) do
         local box = uf[key]
-        if isShown(box) == true then
+        local shown = isShown(box)
+        if shown then
             local ok, _, _, relPoint = call(box.GetPoint, box, 1)
-            -- (an anchor the game hides: where Forever puts it, the right)
-            if ok and secret(relPoint) then return box end
-            if ok and type(relPoint) == "string" and relPoint:find("RIGHT") then return box end
+            relPoint = ok and plain(relPoint) or nil
+            if type(relPoint) ~= "string" or relPoint:find("RIGHT") then
+                if shown == true then return box end
+                unsure = unsure or box
+            end
         end
     end
-    return nil
+    return unsure
 end
 
 -- The crowd control icons the game shows at the right of the level box
@@ -734,6 +741,13 @@ function T:Diagnose()
         tostring(style.height), tostring(style.icon), tostring(style.font), style.inside and "inside" or "under",
         tostring(settings().thickness), tostring(settings().spacing), uf and T.PlateRatio(uf) or 1,
         tostring(uf and T.LevelBox(uf) ~= nil or false), tostring(uf and T.Control(uf) ~= nil or false)))
+    -- Each level box (shown, its anchor), and what the icons hang from
+    for _, key in ipairs(uf and LEVEL_BOXES or {}) do
+        local box = uf[key]
+        local okP, _, _, relPoint = call(type(box) == "table" and box.GetPoint, box, 1)
+        DEFAULT_CHAT_FRAME:AddMessage(format("  %s: shown %s, at %s%s", key, tostring(isShown(box)),
+            okP and show(relPoint) or "(error)", self.Icons and self.Icons.anchor == box and " <- the icons" or ""))
+    end
     local ok, slots = call(GetNumTotemSlots)
     local there = T.ActiveSlots()
     local list = {}
