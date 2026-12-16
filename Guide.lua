@@ -1141,6 +1141,10 @@ function G:StartBind(action, host)
             end)
         end
         f:SetScript("OnKeyDown", function(_, key) G:BindPressed(key) end)
+        -- (asked by the panel: the guide, not shown, doesn't count its time)
+        f:SetScript("OnUpdate", function()
+            if G.bindHost and G.bindAt and GetTime() - G.bindAt > BIND_WAIT then G:EndBind() end
+        end)
         f:Hide()
         self.capture = f
     end

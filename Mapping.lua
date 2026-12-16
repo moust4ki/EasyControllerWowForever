@@ -475,7 +475,7 @@ end
 ---------------------------------------------------------------------------
 -- Assignments: settings.mapping["L3:LT"] = "cmd:TOGGLERUN" | "spell:133" |
 -- "item:5512" | "macro:Name" | "bar:bottom:a" | "wheel:consumables" |
--- "wheel:phrases" (the quick phrases window)
+-- "wheel:tabs" (the tabbed wheel) | "wheel:phrases" (the quick phrases window)
 ---------------------------------------------------------------------------
 function M:Get(inputId, layer)
     return settings().mapping[inputId .. ":" .. layer]
@@ -805,6 +805,7 @@ function M:ActionName(action)
         local spell = M.PartySpell(action)
         if spell then return format(L.PARTY_ACTION, M.SpellName(spell) or tostring(spell)) end
         if value == "usable" then return L.USABLE_WHEEL_NAME end
+        if value == "tabs" then return L.TABS_NAME end
         if not n then return L.WHEEL_NAME end
         return CK.MyWheels and CK.MyWheels:Name(n) or L.MYWHEEL_GONE
     end
@@ -832,6 +833,7 @@ function M:ActionIcon(action)
         local n = tonumber(value)
         if value == "phrases" then return CK.Phrases and CK.Phrases.ICON end
         if value == "usable" then return M.USABLE_ICON end
+        if value == "tabs" then return M.TABS_ICON end
         local spell = M.PartySpell(action)
         if spell then return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spell) end
         return n and CK.MyWheels and CK.MyWheels:Icon(n) or M.WHEEL_ICON
@@ -858,6 +860,8 @@ end
 M.WHEEL_ICON = "Interface\\Icons\\INV_Potion_54"
 -- The usable items' wheel: a bag
 M.USABLE_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
+-- The tabbed wheel: our own picture of it
+M.TABS_ICON = "Interface\\AddOns\\EasyController\\textures\\ck_look_icon"
 
 -- forSlot: for one of the game's bar slots (spells, items, macros only).
 -- noBound: a trigger layer of a pad button, where a game function (a key
@@ -944,6 +948,7 @@ function M:Catalog(tab, forSlot, noBound)
         -- player's wheels. Not for the game's bar slots or a wheel's slots
         if not forSlot and CK.ConsumableWheel then
             list[#list + 1] = { header = L.HDR_OURS }
+            list[#list + 1] = { action = "wheel:tabs", name = L.TABS_NAME, icon = M.TABS_ICON }
             list[#list + 1] = { action = "wheel:consumables", name = L.WHEEL_NAME, icon = M.WHEEL_ICON }
             list[#list + 1] = { action = "wheel:usable", name = L.USABLE_WHEEL_NAME, icon = M.USABLE_ICON }
             -- The quick phrases window (Phrases.lua), opened like a wheel

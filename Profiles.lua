@@ -38,6 +38,7 @@ local FIELDS = {
     { "supplies.list", { "supplies", "list" } },
     { "supplies.custom", { "supplies", "custom" } },
     { "wheel.categories", { "wheel", "categories" } },
+    { "wheel.tabs", { "wheel", "tabs" } },
 }
 
 local function slot(path)

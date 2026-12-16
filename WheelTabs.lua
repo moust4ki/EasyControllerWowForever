@@ -22,8 +22,9 @@ T.MAX_PHRASES = 24
 local function settings() return CK.db.settings end
 
 local BASE = { "heal", "food", "usable", "emotes" }
-local BASE_WID = { heal = "h", food = "o", usable = "u", emotes = "e" }
-local BASE_ID = { h = "heal", o = "food", u = "usable", e = "emotes" }
+-- (not the usable items' own wheel, "u": turned off, its key opens nothing)
+local BASE_WID = { heal = "h", food = "o", usable = "i", emotes = "e" }
+local BASE_ID = { h = "heal", o = "food", i = "usable", e = "emotes", u = "usable" }
 -- What "heal" holds; the rest goes to "food" (all of it without "heal")
 T.HEALING = { healthPotion = true, manaPotion = true, healthstone = true, manaGem = true, bandage = true }
 
@@ -195,6 +196,13 @@ function T:SetEmote(token, on)
     if type(s.wheelEmotes) ~= "table" then s.wheelEmotes = {} end
     s.wheelEmotes[token] = on and true or false
     changed()
+end
+
+-- Its picture before its name, for the settings
+function T.EmoteLabel(e)
+    local c = e.icon.coords
+    return format("|T%s:18:18:0:0:512:512:%d:%d:%d:%d|t  %s", SHEET, c[1] * 512, c[2] * 512, c[3] * 512, c[4] * 512,
+        L["EMOTE_" .. e.token])
 end
 
 local function emotes()

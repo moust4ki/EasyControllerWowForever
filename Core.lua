@@ -34,6 +34,7 @@ BINDING_NAME_CONTROLLERKEYBOARD_MAP = L.BINDING_MAP
 BINDING_NAME_CONTROLLERKEYBOARD_CONFIG = L.BINDING_CONFIG
 _G["BINDING_NAME_CLICK ControllerKeyboardWheelToggle:LeftButton"] = L.WHEEL_NAME
 _G["BINDING_NAME_CLICK ControllerKeyboardUsableToggle:LeftButton"] = L.USABLE_WHEEL_NAME
+_G["BINDING_NAME_CLICK ControllerKeyboardTabsToggle:LeftButton"] = L.TABS_NAME
 _G["BINDING_NAME_CLICK ControllerKeyboardPhrasesToggle:LeftButton"] = L.PHRASES_NAME
 BINDING_NAME_CONTROLLERKEYBOARD_AH_SCAN = L.AH_BINDING
 BINDING_NAME_CONTROLLERKEYBOARD_AH_POST = L.AH_POST_BINDING
@@ -109,6 +110,11 @@ local DEFAULTS = {
     -- Consumables wheel: its kinds, and the variants beside the best of each
     wheel = {
         enabled = true, variants = true, locked = true,
+        -- Every big wheel's look (WheelLooks.lua): "crown" or "ring"
+        look = "crown",
+        -- The tabbed wheel's tabs, in order, "-" before one not ticked
+        -- (WheelTabs.lua); empty: its own order
+        tabs = {},
         -- Every wheel: hold its key to show it, let go to use (off: press)
         hold = false,
         -- The stick that aims them: "left" or "right" (a party spell's: the right)
@@ -128,6 +134,9 @@ local DEFAULTS = {
         categories = { food = true, drink = true, healthPotion = true, manaPotion = true, healthstone = true,
             manaGem = true, bandage = true, buffFood = true, elixir = true, scroll = true },
     },
+    -- The tabbed wheel's emotes ticked or not ({ WAVE = true }) and its
+    -- phrases ({ fr = { "..." } }), the account's; nothing until changed
+    wheelEmotes = {}, wheelPhrases = {},
     -- The player's own wheels (MyWheels.lua): { { id, name, slots = { [1-8] = action } } }
     myWheels = { list = {} },
     -- Extra buttons' places ({ x, y } from the game's left / right bar), mirrored
@@ -372,6 +381,29 @@ function CK.CleanEntries(s)
     local hiddenItems = tbl(s.wheel, "usableHidden")
     for k, v in pairs(hiddenItems) do
         if type(k) ~= "number" or type(v) ~= "boolean" then hiddenItems[k] = nil end
+    end
+    -- The wheels' look; the tabbed wheel's tabs, its emotes and its phrases
+    if s.wheel.look ~= "ring" then s.wheel.look = "crown" end
+    local tabs = {}
+    for _, v in ipairs(tbl(s.wheel, "tabs")) do
+        if type(v) == "string" then tabs[#tabs + 1] = v end
+    end
+    keep(s.wheel.tabs, tabs)
+    local emotes = tbl(s, "wheelEmotes")
+    for k, v in pairs(emotes) do
+        if type(k) ~= "string" or type(v) ~= "boolean" then emotes[k] = nil end
+    end
+    local phrases = tbl(s, "wheelPhrases")
+    for lang, list in pairs(phrases) do
+        if type(lang) ~= "string" or type(list) ~= "table" then
+            phrases[lang] = nil
+        else
+            local kept = {}
+            for _, text in ipairs(list) do
+                if type(text) == "string" and text ~= "" and #kept < 24 then kept[#kept + 1] = text end
+            end
+            keep(list, kept)
+        end
     end
 end
 

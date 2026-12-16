@@ -53,6 +53,8 @@ Automation.lua
 AuctionPrices.lua
 CraftProfit.lua
 ConsumableWheel.lua
+WheelTabs.lua
+WheelLooks.lua
 ConfigKit.lua
 Phrases.lua
 ConfigWindow.lua
