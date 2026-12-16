@@ -205,17 +205,25 @@ local HEAL_COLOR, MANA_COLOR = "|cff7ddc6b", "|cff6fb7ff"
 -- say what is gained, kept)
 local WELL_FED_LINK = 18
 
-function W.Effect(id)
+-- What each kind gives back
+local GIVES = { food = "health", buffFood = "health", healthPotion = "health", healthstone = "health", bandage = "health",
+    drink = "mana", manaPotion = "mana", manaGem = "mana" }
+
+-- Where a text has a word (a whole one: French "devient" holds "vie", its
+-- health)
+local function wordAt(s, word)
+    word = word:lower():gsub("%p", "%%%0")
+    return (s:lower():find("%f[" .. LETTER .. "]" .. word .. "%f[^" .. LETTER .. "]"))
+end
+local function restoring(s) return wordAt(s, HEALTH or "health"), wordAt(s, MANA or "mana") end
+
+-- An item's use: the part that says what it gives back, where it says
+-- health and mana (nil: it doesn't), the sentences, how many that part took
+local function useOf(id)
     local text = useText(id)
     if not text then return nil end
     -- (its own cooldown, in brackets at the end: the slot shows it)
     text = text:gsub(" *%b() *$", "")
-    -- (whole words: French "devient" holds "vie", its health)
-    local function says(s, word)
-        word = word:lower():gsub("%p", "%%%0")
-        return s:lower():find("%f[" .. LETTER .. "]" .. word .. "%f[^" .. LETTER .. "]") ~= nil
-    end
-    local function restoring(s) return says(s, HEALTH or "health"), says(s, MANA or "mana") end
     local list = sentences(text)
     local first, at = list[1], 1
     local heals, restores = restoring(first)
@@ -227,7 +235,16 @@ function W.Effect(id)
         first = first .. ". " .. list[at]
         heals, restores = restoring(first)
     end
-    if heals ~= restores then first = (heals and HEAL_COLOR or MANA_COLOR) .. first .. "|r" end
+    return first, heals, restores, list, at
+end
+
+-- `cat`: its kind (an English bandage heals "damage", a healthstone gives
+-- "life": health all the same)
+function W.Effect(id, cat)
+    local first, heals, restores, list, at = useOf(id)
+    if not first then return nil end
+    if not (heals or restores) and (cat == "bandage" or cat == "healthstone") then heals = 1 end
+    if (heals == nil) ~= (restores == nil) then first = (heals and HEAL_COLOR or MANA_COLOR) .. first .. "|r" end
     local fed = names().wellFed
     for i = at + 1, fed and #list or 0 do
         local from, to = list[i]:lower():find(fed:lower(), 1, true)
@@ -242,6 +259,87 @@ function W.Effect(id)
         end
     end
     return first
+end
+
+-- A text's numbers, each as it is written ("7 500", "2,148", "5%") and where
+local function numbersOf(s)
+    local list, at = {}, 1
+    while true do
+        local from, to = s:find("%d+", at)
+        if not from then return list end
+        while true do
+            local _, more = s:find("^[ ,.]%d%d%d", to + 1)
+            if not more or s:find("^%d", more + 1) then break end
+            to = more
+        end
+        local _, percent = s:find("^ ?%%", to + 1)
+        to = percent or to
+        list[#list + 1] = { from = from, to = to, text = s:sub(from, to) }
+        at = to + 1
+    end
+end
+
+-- The number said before a word ("70 to 90 points of mana": "70-90")
+local RANGE = { ["à"] = true, to = true, bis = true, a = true, ["-"] = true }
+local function amountBefore(s, numbers, word)
+    local found
+    for i, n in ipairs(numbers) do if n.to < word then found = i end end
+    if not found then return nil end
+    local n, before = numbers[found], numbers[found - 1]
+    if before and RANGE[s:sub(before.to + 1, n.from - 1):gsub(" ", "")] then return before.text .. "-" .. n.text end
+    return n.text
+end
+
+-- "Health" inside a text: small, but in German
+local function small(word)
+    if GetLocale() == "deDE" then return word end
+    return word:sub(1, 1):lower() .. word:sub(2)
+end
+
+-- What an item gives back, for under its icon: "2148 health" in green,
+-- "4410 mana" in blue, and the buff of a buff food. Nil: nothing of those
+-- (an elixir: its name says it)
+function W.Short(id, cat)
+    local kind = GIVES[cat]
+    local first, heals, restores, list, at = nil, nil, nil, nil, nil
+    if kind then first, heals, restores, list, at = useOf(id) end
+    if not first then return nil end
+    local numbers, parts = numbersOf(first), {}
+    local function add(color, word, amount)
+        parts[#parts + 1] = color .. (amount and amount .. " " or "") .. small(word) .. "|r"
+    end
+    if heals then add(HEAL_COLOR, HEALTH or "health", amountBefore(first, numbers, heals)) end
+    if restores then add(MANA_COLOR, MANA or "mana", amountBefore(first, numbers, restores)) end
+    if #parts == 0 then
+        -- Neither word said: its kind's, the highest number (not its seconds)
+        local best, most
+        for _, n in ipairs(numbers) do
+            local value = tonumber((n.text:gsub("%D", "")))
+            if value and (not most or value > most) then best, most = n.text, value end
+        end
+        if not best then return nil end
+        add(kind == "mana" and MANA_COLOR or HEAL_COLOR, kind == "mana" and MANA or HEALTH or kind, best)
+    end
+    local fed = names().wellFed
+    for i = at + 1, fed and #list or 0 do
+        if list[i]:lower():find(fed:lower(), 1, true) then
+            parts[#parts + 1] = fed
+            break
+        end
+    end
+    return table.concat(parts, "\n")
+end
+
+-- Under an icon: its name, and what it gives back
+function W.Caption(e)
+    local short = e.kind == "item" and W.shorts and W.shorts[e.id]
+    if e.kind == "item" and not short then
+        local ok, text = pcall(W.Short, e.id, e.cat)
+        short = ok and text or nil
+        -- (nothing: perhaps its text isn't there yet)
+        if short and W.shorts then W.shorts[e.id] = short end
+    end
+    return W.EntryName(e), short or nil
 end
 
 -- Forever's camping items (Camp Chair, Mana Well, Loom...), placed near a
@@ -1985,7 +2083,7 @@ function W:Fill()
     wheel:SetAttribute("ck-hold", settings().hold and true or nil)
     -- Let the right stick go to use (option)
     wheel:SetAttribute("ck-letgo", W.LetGo() and true or nil)
-    self.lists = {}
+    self.lists, self.shorts = {}, {}
     local byKind = self:Collect()
     local bandage = function(e) return e.cat == "bandage" and "player" or nil end
     -- The consumables: by kind, 8 a page (bandages on yourself)
@@ -2182,6 +2280,7 @@ local function paintUsable(seg, item, combat)
     local state = entryState(item, combat)
     tintIcon(seg.slot.icon, state, false)
     seg.slot.icon:SetAlpha(state == "off" and 0.45 or 1)
+    seg.caption:SetAlpha(state == "off" and 0.55 or 1)
     return state
 end
 
@@ -2231,7 +2330,7 @@ function W:Paint()
     local wheel, wid = self.frame, self.paintedWheel
     self.paintedCount = n
     CK.WheelLooks:Paint({ wid = wid, list = list, n = n, segments = self.segments,
-        title = CK.WheelTabs:WheelName(wid), tabs = tabbed and self.tabs or nil,
+        title = CK.WheelTabs:WheelName(wid), tabs = tabbed and self.tabs or nil, caption = W.Caption,
         help = helpLine(tabbed, page, wheel:GetAttribute("ck-" .. wid .. "-pages") or 1, list[1]) })
     for i, seg in ipairs(self.segments) do
         local item = i <= n and list[i] or nil
@@ -2319,7 +2418,7 @@ function W:PaintMiddle(i)
         local ask = L.WHEEL_NOTHING_ANY
         if first and Looks.IsSay(first) then ask = L.WHEEL_NOTHING_SAY
         elseif first and first.emote then ask = L.WHEEL_NOTHING_EMOTE end
-        return Looks:Middle(ask, C.focusText, line or format(L.MYWHEEL_NOTHING_HINT, W.StickWords()), lineColor)
+        return Looks:Middle(ask, C.focusText, line or format(W.LetGo() and L.WHEEL_LETGO_HINT or L.MYWHEEL_NOTHING_HINT, W.StickWords()), lineColor)
     end
     if Looks.IsSay(item) then
         return Looks:Middle(item.text, C.focusText, line or L.PH_COMMAND, lineColor, true)
@@ -2328,7 +2427,7 @@ function W:PaintMiddle(i)
     if item.kind == "item" then
         local count = C_Item.GetItemCount and C_Item.GetItemCount(item.id) or 0
         -- What it does (how many are left: on its slot), else its kind
-        line = W.Effect(item.id) or format("%s  -  %d", item.cat and L["WHEEL_CAT_" .. item.cat:upper()] or L.WHEEL_KIND_ITEM, count)
+        line = W.Effect(item.id, item.cat) or format("%s  -  %d", item.cat and L["WHEEL_CAT_" .. item.cat:upper()] or L.WHEEL_KIND_ITEM, count)
         if off and count > 0 and InCombatLockdown() then line = L.WHEEL_NOT_IN_COMBAT end
     elseif item.emote then
         line = L.WHEEL_KIND_EMOTE

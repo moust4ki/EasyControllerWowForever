@@ -479,6 +479,7 @@ CK.LOCALES.itIT = {
     MYWHEEL_NAME_PROMPT = "Nome della ruota",
     MYWHEEL_NAME_HELP = "Scrivilo (Invio conferma, Esc annulla), o con la tastiera del controller (A conferma, B annulla).",
     MYWHEEL_NOTHING_HINT = "Punta con lo %s, poi A",
+    WHEEL_LETGO_HINT = "Punta con lo %s, rilascia per usare",
     MYWHEEL_GONE = "Ruota eliminata",
     WHEEL_KIND_SPELL = "Incantesimo",
     WHEEL_KIND_ITEM = "Oggetto",

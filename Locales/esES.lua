@@ -479,6 +479,7 @@ CK.LOCALES.esES = {
     MYWHEEL_NAME_PROMPT = "Nombre de la rueda",
     MYWHEEL_NAME_HELP = "Escríbelo (Intro confirma, Escape cancela), o con el teclado del mando (A confirma, B cancela).",
     MYWHEEL_NOTHING_HINT = "Apunta con el %s, luego A",
+    WHEEL_LETGO_HINT = "Apunta con el %s, suelta para usar",
     MYWHEEL_GONE = "Rueda borrada",
     WHEEL_KIND_SPELL = "Hechizo",
     WHEEL_KIND_ITEM = "Objeto",

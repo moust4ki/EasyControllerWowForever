@@ -479,6 +479,7 @@ CK.LOCALES.frFR = {
     MYWHEEL_NAME_PROMPT = "Nom de la roue",
     MYWHEEL_NAME_HELP = "Tapez-le (Entrée valide, Échap annule), ou au clavier manette (A valide, B annule).",
     MYWHEEL_NOTHING_HINT = "Pointez avec le %s, puis A",
+    WHEEL_LETGO_HINT = "Pointez avec le %s, relâchez pour utiliser",
     MYWHEEL_GONE = "Roue supprimée",
     WHEEL_KIND_SPELL = "Sort",
     WHEEL_KIND_ITEM = "Objet",

@@ -479,6 +479,7 @@ CK.LOCALES.deDE = {
     MYWHEEL_NAME_PROMPT = "Name des Rads",
     MYWHEEL_NAME_HELP = "Eintippen (Eingabe bestätigt, Escape bricht ab) oder mit der Gamepad-Tastatur (A bestätigt, B bricht ab).",
     MYWHEEL_NOTHING_HINT = "Mit dem %s zeigen, dann A",
+    WHEEL_LETGO_HINT = "Mit dem %s zeigen, loslassen zum Benutzen",
     MYWHEEL_GONE = "Gelöschtes Rad",
     WHEEL_KIND_SPELL = "Zauber",
     WHEEL_KIND_ITEM = "Gegenstand",

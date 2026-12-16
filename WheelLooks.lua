@@ -24,13 +24,12 @@ local STEP = 0.245
 -- r: the slots' circle; say: the phrases' (the ring's dots); slot / aimed:
 -- a slot's size; hit: its button's; tip / tipSay: the pointer's middle;
 -- name: the width of the middle's texts, room: the height they have there;
--- title: its height, with tabs and
--- without; tabs: their height (the ring) or radius (the crown); help: the
+-- title: its height, with tabs and without; tabs: their height (the ring) or radius (the crown); help: the
 -- bottom line's height
 local GEO = {
     ring = { r = 174, say = 128, slot = 68, aimed = 88, hit = 84, tip = 116, tipSay = 108, name = 190, room = 150, nameSay = 180,
-        title = 243, titleAlone = 243, tabs = 281, tab = 34, tabOn = 44, help = -246 },
-    crown = { r = 163, say = 163, slot = 56, aimed = 60, hit = 76, tip = 92, tipSay = 92, name = 142, room = 116, nameSay = 142,
+        title = 243, titleAlone = 243, tabs = 281, tab = 34, tabOn = 44, help = -246, helpUnder = -290 },
+    crown = { r = 163, say = 163, slot = 56, aimed = 60, hit = 96, tip = 92, tipSay = 92, name = 142, room = 116, nameSay = 142,
         title = 317, titleAlone = 247, tabs = 270, tab = 39, tabOn = 49, help = -250 },
 }
 
@@ -65,6 +64,16 @@ X.IsSay = isSay
 -- How wide the crown's words can be, by its sections
 local function sayWidth(n)
     return n >= 8 and 96 or n >= 6 and 108 or n >= 4 and 124 or 150
+end
+
+-- What is written under an icon (asked: with "let go to use", what is aimed
+-- at is used, so it has to be known before): made at this size, drawn
+-- bigger the fewer they are; how wide it can be, by look and sections
+local CAPTION, CAPTION_GAP = 13, 3
+local function captionScale(n) return (n <= 4 and 15 or n <= 6 and 14 or 13) / CAPTION end
+local function captionWidth(n)
+    if geo() == GEO.ring then return n >= 7 and 96 or 120 end
+    return n >= 7 and 98 or n >= 5 and 108 or n >= 3 and 116 or 160
 end
 
 ---------------------------------------------------------------------------
@@ -241,22 +250,75 @@ function X:NewSegment(view)
     seg.label:SetPoint("CENTER", 0, 0)
     say:Hide()
     seg.say = say
+
+    -- Under the slot: its name, what it gives back
+    local caption = CK.NewFrame("Frame", nil, view)
+    caption:SetSize(10, 10)
+    seg.name = K.ChatText(caption, CAPTION, K.C.cream)
+    seg.gives = K.ChatText(caption, CAPTION, K.C.title)
+    for _, fs in ipairs({ seg.name, seg.gives }) do
+        fs:SetJustifyH("CENTER")
+        fs:SetWordWrap(true)
+    end
+    seg.name:SetPoint("TOP", caption, "TOP", 0, 0)
+    caption:Hide()
+    seg.caption = caption
     return seg
 end
 
 ---------------------------------------------------------------------------
 -- A slot on its circle, aimed at or not (by its scale: what is in it too)
 ---------------------------------------------------------------------------
+-- With its caption: in the crown both in the middle of the section, all of
+-- a page's at the height its tallest one asks; on the ring the slot stays on
+-- the line, its caption under it (gone while aimed at: the pointer is there,
+-- and the middle says it)
 local function placeSlot(seg, view, i, n, aimed)
     local g = geo()
-    local scale = (aimed and g.aimed or g.slot) / SLOT
+    local ring, tall = g == GEO.ring, X.tall or 0
+    -- (smaller, for both to stay inside the section)
+    local size = g.slot
+    if ring then
+        if n >= 7 and tall > 60 then
+            size = 54
+        elseif tall > 55 or (n >= 7 and tall > 0) then
+            size = 60
+        end
+    elseif tall > 60 then
+        size = 42
+    elseif tall > (n >= 5 and 20 or 36) then
+        size = 46
+    end
+    local scale = (aimed and size + g.aimed - g.slot or size) / SLOT
     local a = angle(i, n)
     local slot = seg.slot
+    local x, y = g.r * math.sin(a), g.r * math.cos(a)
+    if tall > 0 and not ring then y = y + (CAPTION_GAP + tall) / 2 end
     slot:SetScale(scale)
     slot:ClearAllPoints()
-    slot:SetPoint("CENTER", view, "CENTER", g.r * math.sin(a) / scale, g.r * math.cos(a) / scale)
+    slot:SetPoint("CENTER", view, "CENTER", x / scale, y / scale)
+    local k = captionScale(n)
+    seg.caption:SetScale(k)
+    seg.caption:ClearAllPoints()
+    seg.caption:SetPoint("TOP", view, "CENTER", x / k, (y - size / 2 - CAPTION_GAP) / k)
+    seg.caption:SetShown(tall > 0 and not (aimed and ring))
     slot.lit:SetShown(aimed and g == GEO.ring)
     slot.border:SetShown(not (aimed and g == GEO.ring))
+end
+
+-- A caption written; its height
+local function write(seg, n, name, gives)
+    local k = captionScale(n)
+    for _, fs in ipairs({ seg.name, seg.gives }) do fs:SetWidth(captionWidth(n) / k) end
+    if seg.name.SetMaxLines then seg.name:SetMaxLines(gives and 2 or 3) end
+    seg.name:SetText(name or "")
+    seg.gives:SetText(gives or "")
+    seg.gives:SetShown(gives ~= nil)
+    -- (never less than a line)
+    local a = math.max(CAPTION, seg.name:GetStringHeight() or 0)
+    seg.gives:ClearAllPoints()
+    seg.gives:SetPoint("TOP", seg.caption, "TOP", 0, -a - 1)
+    return (a + (gives and 1 + (seg.gives:GetStringHeight() or 0) or 0)) * k
 end
 
 local function lightSay(seg, aimed)
@@ -388,8 +450,9 @@ end
 
 ---------------------------------------------------------------------------
 -- A page drawn: pic = { wid, list, n (its sections), title, tabs (nil: the
--- wheel alone), segments, help }. What each slot holds (icon, count,
--- cooldown) is ConsumableWheel.lua's
+-- wheel alone), segments, help, caption (an entry's name and what it gives
+-- back) }. What each slot holds (icon, count, cooldown) is
+-- ConsumableWheel.lua's
 ---------------------------------------------------------------------------
 function X:Paint(pic)
     local view, g = self.view, geo()
@@ -406,9 +469,15 @@ function X:Paint(pic)
         view.bg:SetTexture(TEX .. format("ck_crown_%d", math.max(1, pic.n)))
         view.bg:SetSize(512, 512)
     end
+    self.tall = 0
+    for i, seg in ipairs(pic.segments) do
+        local e = i <= pic.n and pic.list[i] or nil
+        if e and not isSay(e) and pic.caption then self.tall = math.max(self.tall, write(seg, pic.n, pic.caption(e))) end
+    end
     for i, seg in ipairs(pic.segments) do
         local e = i <= pic.n and pic.list[i] or nil
         local say = isSay(e)
+        seg.caption:Hide()
         seg.slot:SetShown(e ~= nil and not say)
         seg.say:SetShown(say)
         if say then
@@ -424,7 +493,8 @@ function X:Paint(pic)
     self:PaintTabs(pic.tabs, pic.wid)
     view.help:SetText(pic.help or "")
     view.help:ClearAllPoints()
-    view.help:SetPoint("CENTER", view, "CENTER", 0, g.help)
+    -- (on the ring, under the last captions)
+    view.help:SetPoint("CENTER", view, "CENTER", 0, ring and self.tall > 0 and g.helpUnder or g.help)
     self.lit = nil
     self:Aim(nil)
 end
@@ -467,6 +537,8 @@ end
 function X:Middle(name, nameColor, line, lineColor, words)
     local view, g = self.view, geo()
     local width = self.pic and isSay(self.pic.list[1]) and g.nameSay or g.name
+    -- (the ring's captions come nearer)
+    if not words and g == GEO.ring and (self.tall or 0) > 0 and self.pic.n >= 5 then width = 160 end
     local long = words and #(name or "") > 100
     local top = long and view.small or words and view.words or view.name
     local under = view.count

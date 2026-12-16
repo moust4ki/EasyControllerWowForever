@@ -488,6 +488,7 @@ CK.L = {
     MYWHEEL_NAME_PROMPT = "Wheel name",
     MYWHEEL_NAME_HELP = "Type it (Enter confirms, Escape cancels), or with the gamepad keyboard (A confirms, B cancels).",
     MYWHEEL_NOTHING_HINT = "Point with the %s, then A",
+    WHEEL_LETGO_HINT = "Point with the %s, let go to use",
     MYWHEEL_GONE = "Deleted wheel",
     WHEEL_KIND_SPELL = "Spell",
     WHEEL_KIND_ITEM = "Item",
