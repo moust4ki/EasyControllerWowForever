@@ -38,17 +38,9 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.29.0
-**Every wheel on a single button.** Your consumables' button now opens the **tabbed wheel**: LB and RB go from one wheel to the next, as in the game's main menu. To have each button open its wheel alone, as before: Wheels › Tabbed wheel, untick *On your other wheel buttons too*.
-
-- **Its tabs**: Healing (potions, healthstone, mana gem, bandages), Consumables (food, drink, elixirs, scrolls), Usable items, Emotes, and phrases ready to send in your language and in English (French, German, Spanish and Italian can be ticked too). Your own wheels can be added. LB / RB: the next wheel; D-pad left / right: its pages. An empty tab is skipped.
-- **On the buttons you have**: the consumables' opens it on Healing, the usable items' on its own tab, and a big wheel of yours on its own once you tick it as a tab. Or give the tabbed wheel a button of its own. Its tabs are ticked and put in order in Wheels › Tabbed wheel, for each profile.
-- **Phrases**: sent to the raid, to the party, or said out loud when you are alone; the channel shows in the middle. Rewrite them, move them, add some (up to 24 a language) in Wheels › Phrases. The quick phrases window stays, with its own.
-- **Emotes**: 16 to pick from (Wheels › Emotes), 8 ticked at first.
-- **Big wheels redrawn**, in the style, the font and the yellow of the game's own radial menu, with **two looks** (Wheels › Look), the same for all of them: Crown (by default) and Ring. The mini wheels, the D-pad wheels and the Party/Healer wheel keep theirs.
-- **What each slot is, under its icon**: its name, the health (green) or the mana (blue) it gives back, and Well Fed for the foods that give it. The middle of the wheel says what the item aimed at does.
-- **Fixed, hold to show**: the usable items' wheel stayed open and used nothing when you let go of its button. A big wheel put on A, B, LB or RB now uses what you aim at when you let go, too.
-- **Fixed, hawk timers**: a friend's stun on your target was drawn under your hawks; they now move to its right while it lasts. In a fight, a hawk that is over no longer leaves an empty place, and the first one is no longer under the target's level.
+## What's new in 1.29.1
+- **Tabbed wheel: its tabs in order of use**, so that any wheel takes fewer presses. From left to right: Usable items, Consumables, Healing, Emotes, then the phrases. It opens on Healing, in the middle (with nothing to heal in your bags: on Consumables): LB goes to what you eat and use, RB to the emotes and the phrases. If you had ticked or moved tabs, your own order stays: Wheels › Tabbed wheel › *Original tabs* gives the new one. It now opens on Healing wherever you put that tab.
+- **Items you set down** (a sleeping bag, a campfire kit): picked in a wheel, they only showed the game's circle on the ground, and the wheel had to be opened and the item picked again to confirm. They are now set down at once, where the middle of the screen points. Other items of that kind (a battle standard, a camping item) ask once more the first time, then no longer. Quest items and those thrown at enemies keep the circle, so that you can aim.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
@@ -208,9 +200,9 @@ own flyouts (aspects, pet) and gives your setting back when none is left and at 
 
 **Tabbed wheel**
 All your wheels on one button, with their tabs above: LB / RB go from one wheel to the next, D-pad left
-/ right turns its pages, and an empty tab is skipped. Healing (potions, healthstone, mana gem, bandages),
-Consumables (food, drink, elixirs, scrolls), Usable items, Emotes, phrases ready to send (English,
-French, German, Spanish, Italian), and your own wheels. Your buttons for the consumables and the usable
+/ right turns its pages, and an empty tab is skipped. From left to right: Usable items, Consumables (food,
+drink, elixirs, scrolls), Healing (potions, healthstone, mana gem, bandages), where it opens, Emotes,
+phrases ready to send (English, French, German, Spanish, Italian), and your own wheels. Your buttons for the consumables and the usable
 items open it on their tab, your own big wheels' too once ticked as tabs (an option gives each button its
 wheel alone), or give it a button of its own. Wheels › Tabbed wheel ticks the tabs and puts them in order.
 A phrase goes to the raid, to the party, or is said out loud when you are alone; Wheels › Phrases changes
@@ -230,7 +222,8 @@ stick, push it toward an item and let it go (option: Wheels › Opening › Let 
 **Usable items wheel**
 The same wheel for every item of your bags you can use, the consumables aside: a sleeping bag, a
 battle standard, a quest item to use somewhere, a quest's first page... Quest items first, then by
-name. Give it a key in the Gamepad tab's Macros list. Wheels › Usable items lists what it holds: untick
+name. An item to set down (a sleeping bag, a campfire kit) is placed at once, where the middle of the
+screen points. Give it a key in the Gamepad tab's Macros list. Wheels › Usable items lists what it holds: untick
 an item to hide it from the wheel (it stays in your bags). The hearthstone is hidden by default. The
 wheel itself can be turned off there.
 

@@ -2066,9 +2066,9 @@ end
 -- tab is not there: no consumable is lost.
 -- And the tab each other big wheel's key opens ("ck-tabof-c"; none: its
 -- wheel alone), asked: the consumables' button showed no other wheel. The
--- consumables': the same as the tabbed wheel's own. The usable items', one of the player's: its own, while it
--- is ticked and holds something (never another: the same moves there would
--- use something else)
+-- consumables': the same as the tabbed wheel's own. The usable items', one
+-- of the player's: its own, while it is ticked and holds something (never
+-- another: the same moves there would use something else)
 function W:FillTabs(byKind, usable, bandage)
     local T, wheel = CK.WheelTabs, self.frame
     local healing = false
