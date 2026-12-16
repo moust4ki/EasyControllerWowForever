@@ -582,13 +582,15 @@ game's own widgets, and an empty slot never shows. `/ec timers` tells what the g
 
 Every wheel on a single button (asked), with their tabs above, gone through like the game's main menu:
 **LB / RB** the next wheel, **D-pad left / right** its pages; pointing, using and cancelling as in the
-consumables wheel below. It opens on the first ticked tab that holds something; an empty one is skipped.
+consumables wheel below. It opens on Healing, wherever that tab is (empty: on Consumables, else on the
+first tab that holds something); an empty one is skipped.
 
 - **Its tabs** (Wheels › Tabbed wheel: A ticks one, X then the D-pad moves it; up to 10; each profile
-  its own): *Healing* (healing and mana potions, healthstone, mana gem, bandages), *Consumables* (the
-  others; without Healing, all of them), *Usable items*, *Emotes*, the phrases in English, French,
-  German, Spanish and Italian (your language and English ticked at first), and your own wheels (not
-  ticked at first).
+  its own), in this order at first: *Usable items*, *Consumables* (food, drink, elixirs, scrolls;
+  without Healing, all of them), *Healing* (healing and mana potions, healthstone, mana gem, bandages),
+  *Emotes*, the phrases in English, French, German, Spanish and Italian (your language, then English,
+  ticked at first), and your own wheels (not ticked at first). From Healing, LB goes to the things you
+  use and eat, RB to the emotes and the phrases.
 - **On your other wheel buttons too** (on by default): the consumables' button opens it on Healing, the
   usable items' on its tab, a big wheel of yours on its own once ticked. Off: each opens its wheel alone.
   The tabbed wheel can have a button of its own too: *Its button* there, or the Gamepad tab's Macros list.

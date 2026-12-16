@@ -21,7 +21,9 @@ T.MAX_PHRASES = 24
 
 local function settings() return CK.db.settings end
 
-local BASE = { "heal", "food", "usable", "emotes" }
+-- By use (asked), Healing in the middle: the wheel opens there, the usable
+-- items and the food on its left, the emotes and the phrases on its right
+local BASE = { "usable", "food", "heal", "emotes" }
 -- (not the usable items' own wheel, "u": turned off, its key opens nothing)
 local BASE_WID = { heal = "h", food = "o", usable = "i", emotes = "e" }
 local BASE_ID = { h = "heal", o = "food", i = "usable", e = "emotes", u = "usable" }

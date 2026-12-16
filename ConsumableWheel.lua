@@ -914,7 +914,7 @@ local HIDE = [[
 -- made small (never pushed back by the screen's edges); the next other wheel
 -- puts it back where the wheels go ("ck-home-*", set by Place).
 --
--- The tabbed wheel's key ("t"): always on its first tab that holds something
+-- The tabbed wheel's key ("t"): always on Healing, or what stands in for it
 -- ("ck-tab1"; none: opens nothing), so the same moves give the same thing;
 -- open, it is that of whatever wheel its tabs show. The other big wheels'
 -- keys open it too (option), each on its own tab ("ck-tabof-c": W:FillTabs);
@@ -2060,13 +2060,13 @@ local function kindsOf(list)
 end
 
 -- The tabbed wheel's tabs (WheelTabs.lua), each a wheel of its own; only
--- those that hold something are gone through: the first ("ck-tab1"), and
+-- those that hold something are gone through: the one it opens on
+-- ("ck-tab1": Healing wherever it is, else the food, else the first), and
 -- each one's neighbours, in a loop. "food" takes what "heal" would when that
 -- tab is not there: no consumable is lost.
 -- And the tab each other big wheel's key opens ("ck-tabof-c"; none: its
 -- wheel alone), asked: the consumables' button showed no other wheel. The
--- consumables': the first of its two tabs that holds something (none: the
--- first of all). The usable items', one of the player's: its own, while it
+-- consumables': the same as the tabbed wheel's own. The usable items', one of the player's: its own, while it
 -- is ticked and holds something (never another: the same moves there would
 -- use something else)
 function W:FillTabs(byKind, usable, bandage)
@@ -2075,7 +2075,7 @@ function W:FillTabs(byKind, usable, bandage)
     local list = T:List()
     for _, tab in ipairs(list) do if tab.on and tab.id == "heal" then healing = true end end
     local live, holds = {}, {}
-    local consumables, first = false, nil
+    local consumables = false
     for _, tab in ipairs(list) do
         if tab.on then
             local entries
@@ -2098,13 +2098,13 @@ function W:FillTabs(byKind, usable, bandage)
             end
             if tab.id == "heal" or tab.id == "food" then
                 consumables = true
-                if full then first = first or tab.wid end
             end
         end
     end
-    put(wheel, "ck-tab1", live[1])
+    local first = holds.h and "h" or holds.o and "o" or live[1]
+    put(wheel, "ck-tab1", first)
     local open = settings().tabsOnAll ~= false
-    put(wheel, "ck-tabof-c", open and consumables and settings().enabled and (first or live[1]) or nil)
+    put(wheel, "ck-tabof-c", open and consumables and settings().enabled and first or nil)
     put(wheel, "ck-tabof-u", open and holds.i and settings().usableEnabled ~= false and "i" or nil)
     for n = 1, W.MY_MAX do put(wheel, "ck-tabof-" .. n, open and holds["w" .. n] and "w" .. n or nil) end
     for i, wid in ipairs(live) do
@@ -2176,7 +2176,7 @@ function W:Fill()
     -- The open wheel emptied: closed
     local open = wheel:GetAttribute("wheel") or "c"
     if wheel:IsShown() and (wheel:GetAttribute("ck-" .. open .. "-total") or 0) == 0 then
-        -- (one of the tabbed wheel's: its first tab that holds something)
+        -- (one of the tabbed wheel's: the tab it opens on)
         local first = wheel:GetAttribute("ck-tabbed") and wheel:GetAttribute("ck-tab1")
         if first then
             open = first
