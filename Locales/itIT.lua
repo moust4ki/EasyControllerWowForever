@@ -498,7 +498,6 @@ CK.LOCALES.itIT = {
     WHEEL_DIAG = "Ruota: %d oggetti, %d pagina/e; attiva: %s, in combattimento: %s, in attesa della fine del combattimento: %s",
     WHEEL_DIAG_OFF = "tipo disattivato (Ruote › Consumabili)",
     WHEEL_DIAG_LEVEL = "richiede il livello %d",
-    WHEEL_NOTHING = "Scegli un oggetto",
     WHEEL_LOCK = "Blocca la posizione (sbloccata: trascina la ruota aperta con il mouse)",
     WHEEL_MOVE = "Sposta la ruota con la croce",
     WHEEL_RESET = "Torna al centro dello schermo",

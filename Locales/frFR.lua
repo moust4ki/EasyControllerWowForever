@@ -498,7 +498,6 @@ CK.LOCALES.frFR = {
     WHEEL_DIAG = "Roue : %d objets, %d page(s) ; activée : %s, en combat : %s, en attente de fin de combat : %s",
     WHEEL_DIAG_OFF = "type désactivé (Roues › Consommables)",
     WHEEL_DIAG_LEVEL = "niveau %d requis",
-    WHEEL_NOTHING = "Choisissez un objet",
     WHEEL_LOCK = "Verrouiller la position (déverrouillée : glisser la roue ouverte à la souris)",
     WHEEL_MOVE = "Déplacer la roue à la croix",
     WHEEL_RESET = "Remettre au centre de l'écran",

@@ -118,6 +118,14 @@ function T:SetOn(id, on)
     return true
 end
 
+-- A wheel deleted: its tab too (the next one made takes its number)
+function T:Forget(id)
+    local tabs = settings().wheel.tabs or {}
+    for i = #tabs, 1, -1 do
+        if tabs[i] == id or tabs[i] == "-" .. id then table.remove(tabs, i) end
+    end
+end
+
 -- One place up (-1) or down (1)
 function T:Move(id, delta)
     local list = self:List()

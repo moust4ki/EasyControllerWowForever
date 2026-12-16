@@ -498,7 +498,6 @@ CK.LOCALES.esES = {
     WHEEL_DIAG = "Rueda: %d objetos, %d página(s); activada: %s, en combate: %s, esperando el fin del combate: %s",
     WHEEL_DIAG_OFF = "tipo desactivado (Ruedas › Consumibles)",
     WHEEL_DIAG_LEVEL = "requiere nivel %d",
-    WHEEL_NOTHING = "Elige un objeto",
     WHEEL_LOCK = "Bloquear la posición (desbloqueada: arrastrar la rueda abierta con el ratón)",
     WHEEL_MOVE = "Mover la rueda con la cruceta",
     WHEEL_RESET = "Volver al centro de la pantalla",

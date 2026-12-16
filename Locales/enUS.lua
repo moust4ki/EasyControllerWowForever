@@ -507,7 +507,6 @@ CK.L = {
     WHEEL_DIAG = "Wheel: %d items, %d page(s); on: %s, in combat: %s, waiting for the end of combat: %s",
     WHEEL_DIAG_OFF = "kind turned off (Wheels › Consumables)",
     WHEEL_DIAG_LEVEL = "needs level %d",
-    WHEEL_NOTHING = "Choose an item",
     WHEEL_LOCK = "Lock the position (unlocked: drag the open wheel with the mouse)",
     WHEEL_MOVE = "Move the wheel with the D-pad",
     WHEEL_RESET = "Back to the middle of the screen",

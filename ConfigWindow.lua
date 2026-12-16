@@ -357,11 +357,14 @@ function RailPage:Build(parent)
     self.picker:SetHeight(BODY_H)
 end
 
--- Back on the section last used, in its list
+-- Back on the section last used, in its list. Saved by its key; a number,
+-- by the versions before 1.29, but the Wheels tab's: its sections moved
 function RailPage:Show()
     local saved = settings().configSection
-    local i = saved and saved[self.def.key]
-    if i and self.def.sections[i] then self.section = i end
+    saved = saved and saved[self.def.key]
+    for i, sec in ipairs(self.def.sections) do
+        if sec.key == saved or (i == saved and self.def.key ~= "wheels") then self.section = i end
+    end
     self.zone = "list"
     self.frame:Show()
 end
@@ -384,7 +387,7 @@ function RailPage:SetSection(i, zone)
     self.section = i
     if zone then self.zone = zone end
     settings().configSection = settings().configSection or {}
-    settings().configSection[self.def.key] = i
+    settings().configSection[self.def.key] = self.def.sections[i].key
     self.picker:Close()
     C:Render()
 end
@@ -1020,7 +1023,7 @@ function C:RenderHelp(page)
     local hints = page:Help() or {}
     local capturing = self:IsCapturingChord()
     if capturing then hints = { K.H({ "B" }, L.V_CANCEL, "B") } end
-    if self.armed then hints = { K.H({ "A" }, L.V_CONFIRM, "A"), K.H({ "B" }, L.V_CANCEL, "B") } end
+    if self.armed then hints = { K.H({ self.armKey }, L.V_CONFIRM), K.H({ "B" }, L.V_CANCEL, "B") } end
     local crumb, color = page.Crumb and page:Crumb() or L["TAB_" .. self.tab:upper()], KC.grey
     if capturing then crumb = L.CFG_SHORTCUT_PRESS end
     if self.toast then crumb, color = self.toast.text, self.toast.color end
@@ -1080,7 +1083,8 @@ function C:Press(name)
         self.placer:PlacementPress(name)
         return
     end
-    -- A destructive button armed: A does it, B cancels, a move lets it go
+    -- A destructive button armed: the same button does it (A, or Y for a
+    -- row's), B cancels, a move lets it go
     if self.armed then
         if name == "B" then
             self:Disarm()

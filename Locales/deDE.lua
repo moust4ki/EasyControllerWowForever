@@ -498,7 +498,6 @@ CK.LOCALES.deDE = {
     WHEEL_DIAG = "Rad: %d Gegenstände, %d Seite(n); an: %s, im Kampf: %s, wartet auf Kampfende: %s",
     WHEEL_DIAG_OFF = "Art ausgeschaltet (Räder › Verbrauchsgüter)",
     WHEEL_DIAG_LEVEL = "benötigt Stufe %d",
-    WHEEL_NOTHING = "Wähle einen Gegenstand",
     WHEEL_LOCK = "Position sperren (entsperrt: das offene Rad mit der Maus ziehen)",
     WHEEL_MOVE = "Rad mit dem Steuerkreuz verschieben",
     WHEEL_RESET = "Zurück in die Bildschirmmitte",

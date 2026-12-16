@@ -198,7 +198,8 @@ end
 -- The sets of a character
 ---------------------------------------------------------------------------
 -- slots: the game's gamepad bar slots, kept by the profile (see Slots)
-local SET_FIELDS = { "mapping", "replaced", "myWheels", "slots" }
+-- wheel.tabs: with the player's own wheels, which can be tabs
+local SET_FIELDS = { "mapping", "replaced", "myWheels", "wheel.tabs", "slots" }
 
 local function setField(f, v)
     if f == "slots" then return type(v) == "table" and v or nil end

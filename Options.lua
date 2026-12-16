@@ -1149,7 +1149,7 @@ local function phraseRows(b)
                     Config:Arm(id, "Y")
                 end
             end,
-            yVerb = Config:IsArmed(id) and L.LBL_PRESS_AGAIN or L.V_DELETE })
+            yVerb = L.V_DELETE })
     end
     b.button({ id = "ph_add", label = L.PHRASE_ADD, tip = L.TIP_PHRASE_ADD,
         func = function()
@@ -1176,7 +1176,8 @@ do
     local K = CK.ConfigKit
     local KC = K.C
     local CARD = 184
-    local NAMES = { crown = { "LOOK_CROWN", "TIP_LOOK_CROWN" }, ring = { "LOOK_RING", "TIP_LOOK_RING" } }
+    local NAMES = { crown = { "LOOK_CROWN", "TIP_LOOK_CROWN", "ck_look_card_crown" },
+        ring = { "LOOK_RING", "TIP_LOOK_RING", "ck_look_card_ring" } }
     function LookCards:Build(list)
         local f = CK.NewFrame("Frame", nil, list)
         f:SetAllPoints()
@@ -1197,7 +1198,7 @@ do
             c.box = K.Box(c, 4, 2, "BACKGROUND")
             c.box:SetPoints(c)
             c.art = c:CreateTexture(nil, "ARTWORK")
-            c.art:SetTexture(K.TEX .. "ck_look_card_" .. key)
+            c.art:SetTexture(K.TEX .. NAMES[key][3])
             c.art:SetPoint("TOP", 0, -8)
             c.art:SetSize(CARD - 16, CARD - 16)
             c.name = K.Text(c, 16, KC.cream)

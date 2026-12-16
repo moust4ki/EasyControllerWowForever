@@ -531,7 +531,9 @@ local PREFIXES = ",SHIFT-,CTRL-,ALT-,CTRL-SHIFT-,ALT-SHIFT-,ALT-CTRL-,ALT-CTRL-S
 local APPLY_PAGE = [[
     local wid = owner:GetAttribute("wheel") or "c"
     local group = PlayerInGroup()
-    local channel = group == "raid" and "/ra " or (group and "/p " or "/s ")
+    local channel = group == "raid" and "ra" or (group and "p" or "s")
+    owner:SetAttribute("ck-channel", channel)
+    channel = "/" .. channel .. " "
     local party = strsub(wid, 1, 1) == "p"
     local small = party or strsub(wid, 1, 1) == "m" or strsub(wid, 1, 1) == "d"
     local key = "ck-" .. wid .. "-" .. (owner:GetAttribute("page") or 1) .. "-"
@@ -757,7 +759,7 @@ local TOGGLE = [[
         -- if it is A, B, LB, RB or, for the tabbed wheel, the D-pad's left or
         -- right, the wheel's own keys while open, its release goes to them
         -- (OPENER_UP); a D-pad wheel's release uses nothing
-        owner:SetAttribute("ck-open-held", ((party or owner:GetAttribute("ck-hold")) and not dpad) and true or nil)
+        owner:SetAttribute("ck-open-held", (party or owner:GetAttribute("ck-hold")) and not dpad and self:GetAttribute("ck-own") or nil)
         ]] .. SHOW .. [[
     end
     return false
@@ -901,19 +903,18 @@ local CLOSE = HIDE .. " return false"
 -- A wheel opened by a key that is one of its own while it is open (a party
 -- spell on A; the tabbed wheel on LT + RT + D-pad right, held to show): the
 -- release of that key comes to the wheel's button (reported: a party spell
--- on A, held, aimed, let go: nothing). It is the opener's when that button
--- never had its press since the opening ("ck-press-RB" is the opening's
--- number), each key on its own: LB pressed meanwhile changes nothing.
+-- on A, held, aimed, let go: nothing). The wheel's key on such a button says
+-- which one it is ("ck-own", see W:OwnToggle), kept until its release
+-- ("ck-open-held"): no other's counts (A let go after a jump, the wheel
+-- opened by a paddle meanwhile). Not if that button was pressed again since
+-- ("ck-press-RB" is the opening's number).
 -- Nothing aimed at: a party spell's wheel stays (a short press: aim, then
--- A), a wheel held to show closes. LB and RB open no big wheel: held with
--- the key that did (LB + X), their release says nothing
+-- A), a wheel held to show closes
 local OPENER_UP = [[
     if self:GetAttribute("ck-press-" .. tostring(button)) == owner:GetAttribute("ck-serial")
-        or not (owner:IsShown() and owner:GetAttribute("ck-open-held")) then
+        or not owner:IsShown() or owner:GetAttribute("ck-open-held") ~= (self:GetAttribute("ck-key") or button) then
         return false
     end
-    local openFirst = strsub(owner:GetAttribute("wheel") or "c", 1, 1)
-    if (button == "LB" or button == "RB") and openFirst ~= "p" and openFirst ~= "m" then return false end
     owner:SetAttribute("ck-open-held", nil)
     ]] .. AIMED .. [[
     if slot < 1 then
@@ -1030,10 +1031,12 @@ function W:Build()
     self.partyToggles = {}
     local use = keyButton("ControllerKeyboardWheelUse", wheel, keyOf(USE), DONE, "AnyDown", "AnyUp")
     use:SetAttribute("type", "click")
+    use:SetAttribute("ck-key", "A")
     use:HookScript("OnClick", function(_, _, down) if down ~= false then W:Log("A") end end)
     self.use = use
     local close = keyButton("ControllerKeyboardWheelClose", wheel, keyOf(CLOSE), DONE, "AnyDown", "AnyUp")
     close:SetAttribute("type", "click")
+    close:SetAttribute("ck-key", "B")
     -- The stick direction keys: their presses and releases move the choice
 
     local page = keyButton("ControllerKeyboardWheelPage", wheel, keyOf(PAGE), DONE, "AnyDown", "AnyUp")
@@ -1576,7 +1579,8 @@ local function store(wheel, wid, pages, unitOf)
 end
 
 -- The channel a phrase goes to now, as the secure code picks it: "ra", "p"
--- or "s" (Phrases.lua's names)
+-- or "s" (Phrases.lua's names); the open page's is in "ck-channel" (a group
+-- joined in a fight: its buttons keep the one they opened with)
 function W.SayChannel()
     if IsInRaid and IsInRaid() then return "ra" end
     if IsInGroup and IsInGroup() then return "p" end
@@ -1591,6 +1595,7 @@ function W:ApplyPage()
     local small = isSmall(wid) or isDpad(wid)
     local key = "ck-" .. wid .. "-" .. (wheel:GetAttribute("page") or 1) .. "-"
     local n = wheel:GetAttribute(key .. "n") or 0
+    wheel:SetAttribute("ck-channel", W.SayChannel())
     local channel = "/" .. W.SayChannel() .. " "
     for i, b in ipairs(self.buttons) do
         local unit = wheel:GetAttribute(key .. i .. "-u")
@@ -1700,6 +1705,33 @@ function W:PlacePartyKeys()
     for _, t in pairs(self.miniToggles or {}) do self:PlaceParty(t) end
 end
 
+-- The wheel's own keys while it is open, as its secure code names them: the
+-- buttons that can also open it
+local OWN_KEYS = { A = "A", B = "B", LB = "LB", RB = "RB", LEFT = "PREV", RIGHT = "NEXT" }
+local function ownKey(comboId)
+    return OWN_KEYS[(comboId or ""):match("^(%w+):") or ""]
+end
+
+-- A big wheel's key (`shared`) on a button ("RIGHT:LTRT"): on one of the
+-- wheel's own keys, a key of its own that says which ("ck-own": its release
+-- goes to the wheel, OPENER_UP); else the shared one
+function W:OwnToggle(shared, comboId)
+    local own = ownKey(comboId)
+    if not own then return shared end
+    self.ownToggles = self.ownToggles or {}
+    local name = shared:GetName() .. "_" .. own
+    local t = self.ownToggles[name]
+    if not t then
+        t = keyButton(name, self.frame, TOGGLE, nil, "AnyDown", "AnyUp")
+        t:SetAttribute("ck-wheel", shared:GetAttribute("ck-wheel"))
+        t:SetAttribute("ck-own", own)
+        t:SetAttribute("type", "click")
+        for i, b in ipairs(self.buttons) do t:SetAttribute("*clickbutton-s" .. i, b) end
+        self.ownToggles[name] = t
+    end
+    return t
+end
+
 -- A mini wheel's key on a button ("UP:LT", its input and layer: where it
 -- opens), like a party spell's: made the first time a key gets it (the
 -- Gamepad tab's bindings, out of combat). Only on a button: its key binding
@@ -1718,6 +1750,7 @@ function W:MiniToggle(n, comboId)
         t = keyButton("ControllerKeyboardMiniWheel" .. n .. "_" .. comboId:gsub("[^%w]", ""), self.frame, TOGGLE, nil,
             "AnyDown", "AnyUp")
         t:SetAttribute("ck-wheel", wid)
+        t:SetAttribute("ck-own", ownKey(comboId))
         t:SetAttribute("type", "click")
         for i, b in ipairs(self.buttons) do t:SetAttribute("*clickbutton-s" .. i, b) end
         t.ckCombo, t.ckMini = comboId, n
@@ -1745,6 +1778,7 @@ function W:PartyToggle(id, comboId)
         t = keyButton("ControllerKeyboardPartyWheel" .. id .. "_" .. comboId:gsub("[^%w]", ""), self.frame, TOGGLE, nil,
             "AnyDown", "AnyUp")
         t:SetAttribute("ck-wheel", "p" .. id)
+        t:SetAttribute("ck-own", ownKey(comboId))
         t:SetAttribute("type", "click")
         for i, b in ipairs(self.buttons) do t:SetAttribute("*clickbutton-s" .. i, b) end
         t.ckCombo, t.ckSpell = comboId, id
@@ -2073,7 +2107,8 @@ function W:Paint()
     if not (self.frame and self.lists) then return end
     local combat = InCombatLockdown()
     local page = self.frame:GetAttribute("page") or 1
-    self.painted, self.paintedWheel = page, self.frame:GetAttribute("wheel") or "c"
+    local tabbed = self.frame:GetAttribute("ck-tabbed") and true or false
+    self.painted, self.paintedWheel, self.paintedTabs = page, self.frame:GetAttribute("wheel") or "c", tabbed
     -- A party spell's wheel, a mini wheel: drawn by their own frame
     if isParty(self.paintedWheel) then return self:PaintParty() end
     if isMini(self.paintedWheel) then return self:PaintMini() end
@@ -2083,8 +2118,7 @@ function W:Paint()
     local list = self:PageItems()
     local n = math.min(SEGMENTS, #list)
     local wheel, wid = self.frame, self.paintedWheel
-    local tabbed = wheel:GetAttribute("ck-tabbed") and true or false
-    self.paintedCount, self.paintedTabs = n, tabbed
+    self.paintedCount = n
     CK.WheelLooks:Paint({ wid = wid, list = list, n = n, segments = self.segments,
         title = CK.WheelTabs:WheelName(wid), tabs = tabbed and self.tabs or nil,
         help = helpLine(tabbed, page, wheel:GetAttribute("ck-" .. wid .. "-pages") or 1, list[1]) })
@@ -2166,7 +2200,7 @@ function W:PaintMiddle(i)
     -- Where a phrase goes, in the chat's colour for it
     local line, lineColor = nil, C.cream2
     if say and CK.Phrases then
-        local channel = W.SayChannel()
+        local channel = self.frame:GetAttribute("ck-channel") or W.SayChannel()
         line = format(L.WHEEL_SENT_TO, CK.Phrases:ChannelName(channel))
         lineColor = { CK.Phrases:ChannelColor(channel) }
     end
@@ -2975,12 +3009,12 @@ function W:Toggle(which, comboId)
     local spell = type(which) == "string" and tonumber(which:match("^party:(%d+)$"))
     if spell then return self:PartyToggle(spell, comboId) end
     self:Build()
-    if which == "usable" then return self.usableToggle end
-    if which == "tabs" then return self.tabsToggle end
+    if which == "usable" then return self:OwnToggle(self.usableToggle, comboId) end
+    if which == "tabs" then return self:OwnToggle(self.tabsToggle, comboId) end
     local n = tonumber(which)
     -- A mini wheel, a D-pad wheel: its own key, on that button
     if n and CK.MyWheels and CK.MyWheels:Style(n) ~= "wheel" then return self:MiniToggle(n, comboId) end
-    return n and self.myToggles[n] or self.toggle
+    return self:OwnToggle(n and self.myToggles[n] or self.toggle, comboId)
 end
 
 ---------------------------------------------------------------------------
