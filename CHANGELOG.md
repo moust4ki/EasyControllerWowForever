@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.29.1
+
+- **Tabbed wheel: its tabs in order of use**, so that any wheel takes fewer presses. From left to right:
+  Usable items, Consumables, Healing, Emotes, then the phrases. It opens on Healing, in the middle (with
+  nothing to heal in your bags: on Consumables): LB goes to what you eat and use, RB to the emotes and the
+  phrases. If you had ticked or moved tabs, your own order stays: Wheels › Tabbed wheel › *Original tabs*
+  gives the new one. It now opens on Healing wherever you put that tab.
+- **Items you set down** (a sleeping bag, a campfire kit): picked in a wheel, they only showed the game's
+  circle on the ground, and the wheel had to be opened and the item picked again to confirm. They are now
+  set down at once, where the middle of the screen points. Other items of that kind (a battle standard, a
+  camping item) ask once more the first time, then no longer. Quest items and those thrown at enemies keep
+  the circle, so that you can aim.
+
 ## 1.29.0
 
 **Every wheel on a single button.** Your consumables' button now opens the **tabbed wheel**: LB and RB
