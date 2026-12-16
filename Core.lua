@@ -128,6 +128,9 @@ local DEFAULTS = {
         -- The usable items' wheel: the items hidden from it ({ [item ID] =
         -- true }, false once shown again); the hearthstone by default
         usableHidden = { [6948] = true },
+        -- The items that asked for a place on the ground ({ [item ID] =
+        -- true }): set down in one go from the wheels
+        placed = {},
         -- The usable items' wheel itself (off: its key does nothing)
         usableEnabled = true,
         -- Eating or drinking: a stick nudged doesn't stand the character up
@@ -384,6 +387,10 @@ function CK.CleanEntries(s)
     local hiddenItems = tbl(s.wheel, "usableHidden")
     for k, v in pairs(hiddenItems) do
         if type(k) ~= "number" or type(v) ~= "boolean" then hiddenItems[k] = nil end
+    end
+    local placed = tbl(s.wheel, "placed")
+    for k, v in pairs(placed) do
+        if type(k) ~= "number" or v ~= true then placed[k] = nil end
     end
     -- The wheels' look; the tabbed wheel's tabs, its emotes and its phrases
     if s.wheel.look ~= "ring" then s.wheel.look = "crown" end

@@ -482,6 +482,45 @@ function W:SetUsableHidden(id, hide)
 end
 
 ---------------------------------------------------------------------------
+-- The items one sets down (a sleeping bag, a campfire kit, a standard): the
+-- game first shows a circle on the ground, and using the item again puts it
+-- there. From a wheel, that meant opening it and picking the item a second
+-- time (reported). Those go as a macro with the item twice: the circle, then
+-- its place at once, where the screen is aimed ("cursor"). Should the second
+-- line be refused (too far, the sky), the circle stays, as before.
+-- Known: these two; any other is noted the first time it asks for a place.
+-- Not a quest's item, nor one thrown at enemies: their place is aimed
+---------------------------------------------------------------------------
+local SET_DOWN = { [211527] = true, [279981] = true }
+
+function W.SetDown(id)
+    local noted = settings().placed
+    return SET_DOWN[id] or (noted and noted[id]) or false
+end
+
+local function setDownText(id)
+    return format("/use item:%d\n/use [@cursor] item:%d", id, id)
+end
+
+-- Just used from a wheel: noted if the game now asks for a place on the
+-- ground (not for an item or someone to use it on)
+function W:NoteSetDown(slot)
+    if self.wasTargeting or not (SpellIsTargeting and SpellIsTargeting()) then return end
+    if (SpellCanTargetItem and SpellCanTargetItem()) or (SpellCanTargetItemID and SpellCanTargetItemID())
+        or (SpellCanTargetUnit and SpellCanTargetUnit("player")) then return end
+    local entry = self:PageItems()[slot]
+    if not (entry and entry.kind == "item" and entry.id) or W.SetDown(entry.id) then return end
+    local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(entry.id)
+    if entry.cat == "quest" or classID == QUEST_CLASS then return end
+    if C_Item.IsHarmfulItem and C_Item.IsHarmfulItem(entry.id) then return end
+    local s = settings()
+    s.placed = s.placed or {}
+    s.placed[entry.id] = true
+    -- (in a fight: once it is over)
+    C_Timer.After(0, function() W:Fill() end)
+end
+
+---------------------------------------------------------------------------
 -- The sticks while the wheel is open, and just after
 ---------------------------------------------------------------------------
 function W:TakeSticks(frame, on)
@@ -1328,6 +1367,8 @@ function W:Build()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         SecureHandlerWrapScript(b, "OnClick", wheel, "return nil, true", DONE)
+        -- (a circle already there before it: another spell's)
+        b:SetScript("PreClick", function() W.wasTargeting = SpellIsTargeting and SpellIsTargeting() or false end)
         b:HookScript("OnClick", function()
             -- For /ec wheel: the member a party spell went to, and the
             -- game's refusal of any use (a trap in combat, a cooldown...)
@@ -1347,6 +1388,7 @@ function W:Build()
             W:Log("use " .. i .. (spell and (" " .. tostring(spell)) or "") .. (unit and (" on " .. unit) or "") .. cd)
             W.castAt = GetTime()
             W:NoteMeal(i)
+            W:NoteSetDown(i)
         end)
         b:Hide()
         SecureHandlerSetFrameRef(wheel, "slot" .. i, b)
@@ -1748,8 +1790,10 @@ local function store(wheel, wid, pages, unitOf)
         for i = 1, SEGMENTS do
             local e = list[i]
             local key = "ck-" .. wid .. "-" .. page .. "-" .. i
-            put(wheel, key .. "-t", e and e.kind or nil)
-            put(wheel, key, e and (e.kind == "item" and ("item:" .. e.id)
+            -- (an item to set down: the macro that does it in one go)
+            local down = e and e.kind == "item" and W.SetDown(e.id)
+            put(wheel, key .. "-t", down and "cmd" or e and e.kind or nil)
+            put(wheel, key, e and (down and setDownText(e.id) or e.kind == "item" and ("item:" .. e.id)
                 or e.kind == "spell" and CK.Mapping.SpellCast(e.id) or isText(e.kind) and e.text or e.name) or nil)
             put(wheel, key .. "-u", e and unitOf and unitOf(e) or nil)
             local x, y, w, h
