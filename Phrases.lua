@@ -63,15 +63,21 @@ local function emoteCommand(token, fallback)
     return fallback
 end
 
+-- For the tabbed wheel's emotes (WheelTabs.lua): the same, the dice too
+function P.EmoteCommand(token, fallback)
+    if token == "ROLL" then
+        local cmd = _G.SLASH_RANDOM1
+        return type(cmd) == "string" and cmd:sub(1, 1) == "/" and cmd or fallback
+    end
+    return emoteCommand(token, fallback)
+end
+
 local DEFAULT_COMMANDS = {
     ["@WAVE"] = function() return emoteCommand("WAVE", "/wave") end,
     ["@THANK"] = function() return emoteCommand("THANK", "/thank") end,
     ["@CHEER"] = function() return emoteCommand("CHEER", "/cheer") end,
     ["@DANCE"] = function() return emoteCommand("DANCE", "/dance") end,
-    ["@ROLL"] = function()
-        local cmd = _G.SLASH_RANDOM1
-        return type(cmd) == "string" and cmd:sub(1, 1) == "/" and cmd or "/roll"
-    end,
+    ["@ROLL"] = function() return P.EmoteCommand("ROLL", "/roll") end,
 }
 
 -- The defaults, in the game's language (L.PHRASE_ROWS: { name, { phrases } })

@@ -383,6 +383,10 @@ function P.SetIcon(tex, icon)
             if icon.turn and tex.SetRotation then tex:SetRotation(icon.turn) end
         elseif icon.glyph then
             CK:SetGlyph(tex, icon.glyph)
+        elseif icon.sheet then
+            -- A picture of a sheet of ours (the emotes')
+            tex:SetTexture(icon.sheet)
+            tex:SetTexCoord(unpack(icon.coords))
         elseif icon.texture then
             tex:SetTexture(icon.texture)
             tex:SetTexCoord(0, 1, 0, 1)

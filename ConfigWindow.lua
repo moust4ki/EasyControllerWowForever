@@ -40,8 +40,9 @@ local function settings() return CK.db.settings end
 -- second A does it; B, a move or 4 s let it go), a short message in the
 -- help bar's crumb (cyan, 1.8 s)
 ---------------------------------------------------------------------------
-function C:Arm(id)
-    self.armed = id
+-- (`key`: the button it was asked with, A unless said)
+function C:Arm(id, key)
+    self.armed, self.armKey = id, key or "A"
     self.armToken = (self.armToken or 0) + 1
     local token = self.armToken
     C_Timer.After(4, function()
@@ -356,28 +357,37 @@ function RailPage:Build(parent)
     self.picker:SetHeight(BODY_H)
 end
 
--- Back on the section last used, in its list
+-- Back on the section last used, in its list. Saved by its key; a number,
+-- by the versions before 1.29, but the Wheels tab's: its sections moved
 function RailPage:Show()
     local saved = settings().configSection
-    local i = saved and saved[self.def.key]
-    if i and self.def.sections[i] then self.section = i end
+    saved = saved and saved[self.def.key]
+    for i, sec in ipairs(self.def.sections) do
+        if sec.key == saved or (i == saved and self.def.key ~= "wheels") then self.section = i end
+    end
     self.zone = "list"
     self.frame:Show()
 end
 
 function RailPage:Hide()
+    self.held = nil
     self.picker:Close()
     self.frame:Hide()
 end
 
+-- (by its number or its key)
 function RailPage:SetSection(i, zone)
+    for n, sec in ipairs(self.def.sections) do
+        if sec.key == i then i = n end
+    end
     if not self.def.sections[i] then return end
+    self.held = nil
     C:StopChordCapture(nil)
     if i ~= self.section then C:Disarm() end
     self.section = i
     if zone then self.zone = zone end
     settings().configSection = settings().configSection or {}
-    settings().configSection[self.def.key] = i
+    settings().configSection[self.def.key] = self.def.sections[i].key
     self.picker:Close()
     C:Render()
 end
@@ -508,7 +518,10 @@ function RailPage:LayoutRow(r, row, focused)
     r.label:SetPoint("LEFT", r, "LEFT", x, 0)
     r.label:SetWidth(math.max(20, controlLeft - 10 - x))
     r.label:SetFont(CK:GetFontPath(), indent and 15 or 16, "")
-    r.label:SetText(resolve(row.label))
+    local label = resolve(row.label)
+    -- Picked up (X): the D-pad moves it
+    if self.held and self.held == row.id then label = format("|T%sck_move:18:18|t  %s", K.TEX, label) end
+    r.label:SetText(label)
     r.label:SetTextColor(unpack(disabled and KC.disabled or (focused and KC.focusText or (indent and KC.cream2 or KC.cream))))
 end
 
@@ -696,6 +709,7 @@ function RailPage:ClickRow(r, delta)
     if C:IsCapturingChord() and row.id ~= "sc_combo" then C:StopChordCapture(nil) end
     -- Another row clicked: an armed button lets go
     if C.armed and C.armed ~= row.id then C:Disarm() end
+    self.held = nil
     self.zone = "list"
     self:SetFocus(r.index)
     if delta and not (row.kind == "choice" or row.kind == "event" or row.kind == "slider") then delta = nil end
@@ -772,6 +786,27 @@ function RailPage:Press(name)
     end
     local rows = self.rows or {}
     local row = rows[self:FocusIndex() or 0]
+    -- A row picked up: the D-pad moves it (`onMove` gives the id it has
+    -- then), A, X or B put it down, nothing else acts
+    if self.held then
+        if not (row and row.onMove and row.id == self.held) then
+            self.held = nil
+        elseif name == "UP" or name == "DOWN" then
+            local id = row.onMove(name == "UP" and -1 or 1)
+            if id then
+                self.held = id
+                self:Rebuild()
+                for i, other in ipairs(self.rows) do if other.id == id then self:SetFocus(i) end end
+            end
+            C:Render()
+            return true
+        else
+            if name == "LB" or name == "RB" then self.held = nil return false end
+            if name == "A" or name == "X" or name == "B" then self.held = nil end
+            C:Render()
+            return true
+        end
+    end
     if name == "UP" or name == "DOWN" then
         self:MoveFocus(name == "UP" and -1 or 1)
     elseif name == "LEFT" then
@@ -786,7 +821,11 @@ function RailPage:Press(name)
     elseif name == "A" then
         if row then self:Act(row) end
     elseif name == "X" then
-        if row and row.onX then
+        if row and row.onMove then
+            self.held = row.id
+            C:Disarm()
+            C:Render()
+        elseif row and row.onX then
             row.onX()
             C:Render()
         end
@@ -818,6 +857,9 @@ function RailPage:Help()
     if not row then return { tab, H({ "B" }, L.V_BACK, "B") } end
     local hints = {}
     local kind = row.kind
+    if self.held and self.held == row.id then
+        return { H({ "DPAD_UP" }, L.V_MOVE), H({ "A" }, L.V_DROP, "A"), tab }
+    end
     if kind == "check" then
         hints[#hints + 1] = H({ "A" }, resolve(row.get) and L.V_UNCHECK or L.V_CHECK, "A")
     elseif kind == "choice" or kind == "slider" then
@@ -831,6 +873,7 @@ function RailPage:Help()
     elseif kind == "value" then
         hints[#hints + 1] = H({ "A" }, row.verb or L.V_SELECT, "A")
     end
+    if row.onMove then hints[#hints + 1] = H({ "X" }, L.V_MOVE, "X") end
     if row.onX then hints[#hints + 1] = H({ "X" }, row.xVerb, "X") end
     if row.onY then hints[#hints + 1] = H({ "Y" }, row.yVerb, "Y") end
     hints[#hints + 1] = tab
@@ -980,7 +1023,7 @@ function C:RenderHelp(page)
     local hints = page:Help() or {}
     local capturing = self:IsCapturingChord()
     if capturing then hints = { K.H({ "B" }, L.V_CANCEL, "B") } end
-    if self.armed then hints = { K.H({ "A" }, L.V_CONFIRM, "A"), K.H({ "B" }, L.V_CANCEL, "B") } end
+    if self.armed then hints = { K.H({ self.armKey }, L.V_CONFIRM), K.H({ "B" }, L.V_CANCEL, "B") } end
     local crumb, color = page.Crumb and page:Crumb() or L["TAB_" .. self.tab:upper()], KC.grey
     if capturing then crumb = L.CFG_SHORTCUT_PRESS end
     if self.toast then crumb, color = self.toast.text, self.toast.color end
@@ -1040,14 +1083,15 @@ function C:Press(name)
         self.placer:PlacementPress(name)
         return
     end
-    -- A destructive button armed: A does it, B cancels, a move lets it go
+    -- A destructive button armed: the same button does it (A, or Y for a
+    -- row's), B cancels, a move lets it go
     if self.armed then
         if name == "B" then
             self:Disarm()
             return self:Render()
         end
         if name == "LB" or name == "RB" then return end
-        if name ~= "A" then self:Disarm() end
+        if name ~= self.armKey then self:Disarm() end
     end
     local page = self:Page()
     if page:Press(name) then return end
