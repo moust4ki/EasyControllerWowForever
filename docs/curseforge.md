@@ -38,11 +38,17 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.28.5
-A bug of the rogues' poison menu, fixed.
+## What's new in 1.29.0
+**Every wheel on a single button.** Your consumables' button now opens the **tabbed wheel**: LB and RB go from one wheel to the next, as in the game's main menu. To have each button open its wheel alone, as before: Wheels › Tabbed wheel, untick *On your other wheel buttons too*.
 
-- **The number on its button**: it could show 0, in red, with poisons in your bags, once an older rank had run out (Instant Poison used up, Instant Poison II carried). It is now the total of all the poisons in your bags, in a fight too. The icon, the glow and the colour are still those of the poison closest to running out, now with one rank looked at for each kind: the strongest you carry. A kind you have none left of still glows red.
-- **The low stock vibration** follows the same rule: no more vibration for an older rank running out with a newer one in your bags.
+- **Its tabs**: Healing (potions, healthstone, mana gem, bandages), Consumables (food, drink, elixirs, scrolls), Usable items, Emotes, and phrases ready to send in your language and in English (French, German, Spanish and Italian can be ticked too). Your own wheels can be added. LB / RB: the next wheel; D-pad left / right: its pages. An empty tab is skipped.
+- **On the buttons you have**: the consumables' opens it on Healing, the usable items' on its own tab, and a big wheel of yours on its own once you tick it as a tab. Or give the tabbed wheel a button of its own. Its tabs are ticked and put in order in Wheels › Tabbed wheel, for each profile.
+- **Phrases**: sent to the raid, to the party, or said out loud when you are alone; the channel shows in the middle. Rewrite them, move them, add some (up to 24 a language) in Wheels › Phrases. The quick phrases window stays, with its own.
+- **Emotes**: 16 to pick from (Wheels › Emotes), 8 ticked at first.
+- **Big wheels redrawn**, in the style, the font and the yellow of the game's own radial menu, with **two looks** (Wheels › Look), the same for all of them: Crown (by default) and Ring. The mini wheels, the D-pad wheels and the Party/Healer wheel keep theirs.
+- **What each slot is, under its icon**: its name, the health (green) or the mana (blue) it gives back, and Well Fed for the foods that give it. The middle of the wheel says what the item aimed at does.
+- **Fixed, hold to show**: the usable items' wheel stayed open and used nothing when you let go of its button. A big wheel put on A, B, LB or RB now uses what you aim at when you let go, too.
+- **Fixed, hawk timers**: a friend's stun on your target was drawn under your hawks; they now move to its right while it lasts. In a fight, a hawk that is over no longer leaves an empty place, and the first one is no longer under the target's level.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
@@ -62,7 +68,9 @@ A bug of the rogues' poison menu, fixed.
 - **Highest ranks in one press**: a button in the spellbook puts every lower rank you placed at the highest rank you know, bars, buttons and wheels of all your profiles
 - **Healer/Buff mode**: one button, a heal or a buff on anyone in your party, picked with the right stick like the hunter's aspects, your target kept, each member's health as a ring around their portrait and in %
 - **Your own wheels** of spells, items and macros, big or as **mini wheels** on their button (like the hunter's aspects), aimed with the right stick or **4 in a cross on the D-pad**
-- **Consumables wheel**, usable in combat
+- **Every wheel on a single button**: LB / RB go from one to the next, like the game's main menu: healing, consumables, usable items, emotes, phrases ready to send in five languages, and your own wheels
+- **Two looks for the wheels**, in the style of the game's radial menu: Crown or Ring
+- **Consumables wheel**, usable in combat, with the health or mana each item gives back under its icon
 - **Usable items wheel**: every item of your bags you can use (sleeping bag, battle standard, quest items to use somewhere...), the consumables aside, on or off
 - **Hold to show** a wheel, let go to use (option), aimed with the left or the right stick
 - **Let go of the stick to use** (option): push the right stick toward an item and let it go, no A needed
@@ -198,11 +206,23 @@ stick direction keys are on (the stick's release needs them): the addon keeps th
 own flyouts (aspects, pet) and gives your setting back when none is left and at logout.
 [See it in the Healer Mode Demo](https://www.youtube.com/watch?v=JXDERP1FTDg).
 
+**Tabbed wheel**
+All your wheels on one button, with their tabs above: LB / RB go from one wheel to the next, D-pad left
+/ right turns its pages, and an empty tab is skipped. Healing (potions, healthstone, mana gem, bandages),
+Consumables (food, drink, elixirs, scrolls), Usable items, Emotes, phrases ready to send (English,
+French, German, Spanish, Italian), and your own wheels. Your buttons for the consumables and the usable
+items open it on their tab, your own big wheels' too once ticked as tabs (an option gives each button its
+wheel alone), or give it a button of its own. Wheels › Tabbed wheel ticks the tabs and puts them in order.
+A phrase goes to the raid, to the party, or is said out loud when you are alone; Wheels › Phrases changes
+them, Wheels › Emotes picks the emotes. Wheels › Look draws every big wheel as a **Crown** (sections
+around a disc) or as a **Ring** (round slots on a circle).
+
 **Consumables wheel**
 A key of its own (any free button, or a back paddle in any trigger layer) opens a wheel drawn like
 the game's own radial menu, cut in as many sections as it holds (two items: two halves; five: five
-sections), up to 8 consumables a page (LB / RB for more), from your bags: food, drink, healing and
-mana potions, healthstone, mana gem, bandages, buff food, elixirs and flasks, scrolls, the best first.
+sections), up to 8 consumables a page, from your bags: food, drink, healing and mana potions,
+healthstone, mana gem, bandages, buff food, elixirs and flasks, scrolls, the best first. Under each icon,
+its name and the health or mana it gives back; in the middle, what the one aimed at does.
 Point with the left stick (or the right one: Wheels › Opening › Stick that aims) and press A to use; B
 cancels; the mouse works too. Or hold its key, aim and let go to use (option). Or, aiming with the right
 stick, push it toward an item and let it go (option: Wheels › Opening › Let go of the stick to use). It works in combat (food and drink greyed there).
@@ -233,7 +253,7 @@ the bags. Its number is the total of the poisons you carry. It works in combat.
 **Hawk timers (hunters)**
 Your hawks (one or two at once) on the nameplate over your target, with their time left: the game's
 own hawk icon with its countdown, at the right of the target's level (the icons under your pet's
-frame stay), or a bar like the nameplate's cast bar for each hawk, under it, its thickness and gap
+frame stay; they move aside for a stun shown there), or a bar like the nameplate's cast bar for each hawk, under it, its thickness and gap
 yours to set. Enemy nameplates must be shown.
 
 **Reminders**

@@ -194,7 +194,8 @@ second A.
   interface takes too), the game's button icons, font, the centre dot for OLED screens; automation at
   merchants.
 - **Gamepad**: the mapping below.
-- **Wheels**: your own wheels, the consumables wheel, where they open.
+- **Wheels**: the tabbed wheel, your own wheels, the consumables, the usable items, the emotes and the
+  phrases, the wheels' look, where they open.
 - **Keyboard**: opening, input method and layout, size, sticks, prediction, position.
 - **Comfort** (named Alerts before): the vibrations, the bag counters, the quest items, the better items, the
   auction house prices and the error messages below.
@@ -565,7 +566,8 @@ displays:
 
 - **Hawk icons** (the default): the game's hawk icon copied (its round icon, its ring, the countdown
   under it in its font, written by the game itself), at the right of the target's level box, side by
-  side; as big on the screen as the game's, whatever the nameplate's scale. The turning shade of the
+  side; as big on the screen as the game's, whatever the nameplate's scale. A stun the game shows there
+  moves them to its right while it lasts. The turning shade of the
   game's icon can't be copied: the game keeps that function to itself.
 - **Bars**: a copy of the nameplate's cast bar for each hawk, under the cast bar: its background, a
   blue fill emptying from right to left, its spark, its frame; the hawk's icon and name and the
@@ -576,12 +578,35 @@ displays:
 In combat the game hides the hawks' values from addons: their timers and icons go straight to the
 game's own widgets, and an empty slot never shows. `/ec timers` tells what the game gives.
 
+## Tabbed wheel
+
+Every wheel on a single button (asked), with their tabs above, gone through like the game's main menu:
+**LB / RB** the next wheel, **D-pad left / right** its pages; pointing, using and cancelling as in the
+consumables wheel below. It opens on the first ticked tab that holds something; an empty one is skipped.
+
+- **Its tabs** (Wheels › Tabbed wheel: A ticks one, X then the D-pad moves it; up to 10; each profile
+  its own): *Healing* (healing and mana potions, healthstone, mana gem, bandages), *Consumables* (the
+  others; without Healing, all of them), *Usable items*, *Emotes*, the phrases in English, French,
+  German, Spanish and Italian (your language and English ticked at first), and your own wheels (not
+  ticked at first).
+- **On your other wheel buttons too** (on by default): the consumables' button opens it on Healing, the
+  usable items' on its tab, a big wheel of yours on its own once ticked. Off: each opens its wheel alone.
+  The tabbed wheel can have a button of its own too: *Its button* there, or the Gamepad tab's Macros list.
+- **Phrases** (Wheels › Phrases): sent to the raid, else to the party, else said; the channel shows in
+  the middle. A rewrites one, X then the D-pad moves it, Y deletes it; up to 24 a language. One that
+  starts with `/` is a command, run as it is. The account's, the same for every character, apart from
+  the quick phrases window's.
+- **Emotes** (Wheels › Emotes): 16 of the game's, 8 ticked at first; the account's too.
+- **Look** (Wheels › Look), one for every big wheel: **Crown**, sections around a disc, the tabs in an
+  arc above; or **Ring**, round slots on a circle, the phrases in bubbles around it. The mini wheels,
+  the D-pad wheels and the Party/Healer wheel keep their own drawing.
+
 ## Consumables wheel
 
-A key of its own opens a wheel of consumables from your bags, drawn in the style of the game's own
-radial menu and cut in as many sections as the page holds (two items: two halves; five: five
-sections), each name beside its icon; up to 8 per page, **LB / RB** turn the pages (up to 3). Food,
-drink, healing and mana potions, healthstone, mana gem, bandages (used on yourself), buff food,
+A key of its own opens a wheel of consumables from your bags (in the tabbed wheel, unless you turn that
+off), drawn in the style of the game's own radial menu and cut in as many sections as the page holds
+(two items: two halves; five: five sections), each one's name under its icon with the health or the mana
+it gives back; up to 8 per page, **LB / RB** turn the pages (up to 3). Food, drink, healing and mana potions, healthstone, mana gem, bandages (used on yourself), buff food,
 elixirs and flasks, scrolls. The best of each kind comes first (by the level it asks for, then its item level;
 bandages by how much they heal), then the other variants you carry (an option); each
 kind can be left out (Wheels › Consumables).
@@ -592,8 +617,8 @@ kind can be left out (Wheels › Consumables).
   points at nothing); **B** cancels; LB / RB turn the pages; the wheel's key closes it too. **Stick
   that aims** (Wheels › Opening): the left stick (by default) or the right one, for the consumables
   wheel and your own wheels (the Party/Healer wheel always aims with the right stick). The mouse works too. While it is open it takes
-  the sticks, like the game's own wheels: the camera and the character stay still. The aimed item's
-  name shows in the game's banner under the wheel.
+  the sticks, like the game's own wheels: the camera and the character stay still. The middle says what
+  the aimed item does, the line under the wheel which buttons work.
 - **Stay seated while eating** (Wheels › Consumables, on by default): while you eat or drink, a
   stick still pushed from aiming the wheel, or nudged, doesn't stand you up and waste the food; push
   the left stick all the way for half a second to get up. The camera stays still too while you eat.
@@ -637,7 +662,7 @@ what is already in the wheel); X empties a slot, B goes back. **Rename** (Y) typ
 over the wheel, with the addon's keyboard (A confirms, B cancels) or a physical one (Enter / Escape);
 **Assign a button** takes you to the Gamepad tab, where the button you pick gets the wheel;
 **Delete** asks twice. Each wheel shows and works like the consumables wheel (left stick, A, B; in
-combat too) with its name in the banner, and gets a key of its own: Assign a button, the Gamepad
+combat too) with its name above it, and gets a key of its own: Assign a button, the Gamepad
 tab's Macros list (any free button or paddle), or the game's Key Bindings (under AddOns). What a wheel
 holds changes out of combat only.
 - It sits in the middle of the screen (unlocked, drag the open wheel with the mouse, or move it with
@@ -934,7 +959,8 @@ are also available in *Escape > Key Bindings > AddOns*.
   no longer offered), `UI.lua` the common panel, `Input.lua`
   the pad buttons and sticks; `ConfigWindow.lua` the configuration panel (`ConfigKit.lua` its parts,
   `Options.lua` the Home, Wheels, Keyboard and Comfort tabs, `MapWindow.lua` the Gamepad tab,
-  `MyWheels.lua` the wheels' cards and editor); `Mapping.lua` / `Paddles.lua`,
+  `MyWheels.lua` the wheels' cards and editor); `ConsumableWheel.lua` every wheel's secure code,
+  `WheelTabs.lua` the tabbed wheel's tabs, emotes and phrases, `WheelLooks.lua` the two looks; `Mapping.lua` / `Paddles.lua`,
   `QuestItems.lua` and `QuestLinks.lua` are the modules.
 - Translations: `Locales/`, one file per language, named by the game's locale. `enUS.lua` is the
   base (`CK.L`); each other file puts its language in `CK.LOCALES.<locale>`, and `Core.lua` puts the

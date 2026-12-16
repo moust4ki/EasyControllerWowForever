@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.29.0
+
+**Every wheel on a single button.** Your consumables' button now opens the **tabbed wheel**: LB and RB
+go from one wheel to the next, as in the game's main menu. To have each button open its wheel alone, as
+before: Wheels › Tabbed wheel, untick *On your other wheel buttons too*.
+
+- **Its tabs**: Healing (potions, healthstone, mana gem, bandages), Consumables (food, drink, elixirs,
+  scrolls), Usable items, Emotes, and phrases ready to send in your language and in English (French,
+  German, Spanish and Italian can be ticked too). Your own wheels can be added. **LB / RB**: the next
+  wheel; **D-pad left / right**: its pages. An empty tab is skipped.
+- **On the buttons you have**: the consumables' opens it on Healing, the usable items' on its own tab,
+  and a big wheel of yours on its own once you tick it as a tab. Or give the tabbed wheel a button of its
+  own (Wheels › Tabbed wheel › Its button, or the Gamepad tab's Macros list). Its tabs are ticked and put
+  in order there, for each profile.
+- **Phrases**: sent to the raid, to the party, or said out loud when you are alone; the channel shows in
+  the middle. Wheels › Phrases: rewrite them, move them, add some (up to 24 a language). The quick phrases
+  window stays, with its own.
+- **Emotes**: 16 to pick from (Wheels › Emotes), 8 ticked at first.
+- **Big wheels redrawn**, in the style, the font and the yellow of the game's own radial menu. **Two looks**
+  (Wheels › Look), the same for all of them: **Crown** (by default) and **Ring**. The mini wheels, the
+  D-pad wheels and the Party/Healer wheel keep theirs.
+- **What each slot is, under its icon**: its name, the health (green) or the mana (blue) it gives back,
+  and Well Fed for the foods that give it. The middle of the wheel says what the item aimed at does.
+
+Fixed:
+
+- **Hold to show**: the usable items' wheel stayed open and used nothing when you let go of its button. A
+  big wheel put on A, B, LB or RB now uses what you aim at when you let go, too.
+- **Hawk timers**: a friend's stun on your target was drawn under your hawks; they now move to its right
+  while it lasts. In a fight, a hawk that is over no longer leaves an empty place, and the first one is
+  no longer under the target's level.
+
 ## 1.28.5
 
 - **Poison menu: the number on its button** (reported): it could show 0, in red, with poisons in your
