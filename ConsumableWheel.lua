@@ -779,16 +779,23 @@ local HIDE = [[
 --
 -- The tabbed wheel's key ("t"): always on its first tab that holds something
 -- ("ck-tab1"; none: opens nothing), so the same moves give the same thing;
--- open, it is that of whatever wheel its tabs show.
+-- open, it is that of whatever wheel its tabs show. The other big wheels'
+-- keys open it too (option), each on its own tab ("ck-tabof-c": W:FillTabs);
+-- "ck-tabkey" is the key that opened it.
 local TOGGLE = [[
     local wid = self:GetAttribute("ck-wheel") or "c"
-    local tabs = wid == "t"
+    local tabKey = wid
+    local tab = owner:GetAttribute(wid == "t" and "ck-tab1" or ("ck-tabof-" .. wid))
+    local tabs = (wid == "t" or tab) and true or false
+    if tabs then wid = tab or "t" end
     local shown = owner:IsShown()
-    if tabs then
-        wid = (shown and owner:GetAttribute("ck-tabbed") and owner:GetAttribute("wheel")) or owner:GetAttribute("ck-tab1") or "t"
-    end
     -- Its own wheel is the one open (the same wheel may be a tab)
-    local mine = owner:GetAttribute("wheel") == wid and (owner:GetAttribute("ck-tabbed") or false) == tabs
+    local mine = (owner:GetAttribute("ck-tabbed") or false) == tabs
+    if mine and tabs then
+        mine = owner:GetAttribute("ck-tabkey") == tabKey
+    elseif mine then
+        mine = owner:GetAttribute("wheel") == wid
+    end
     -- (a party spell's wheel, a mini wheel, a D-pad wheel: the same small
     -- wheel, on its button)
     local dpad = strsub(wid, 1, 1) == "d"
@@ -813,7 +820,8 @@ local TOGGLE = [[
         self:SetAttribute("useOnKeyDown", false)
         return "s" .. slot
     end
-    if shown and mine then
+    -- (the tabbed wheel another key opened, on this one's tab: closed too)
+    if shown and (mine or (tabs and owner:GetAttribute("ck-tabbed") and owner:GetAttribute("wheel") == wid)) then
         ]] .. HIDE .. [[
     elseif (owner:GetAttribute("ck-" .. wid .. "-total") or 0) > 0 then
         local homeP = owner:GetAttribute("ck-home-p") or "CENTER"
@@ -838,6 +846,7 @@ local TOGGLE = [[
         end
         owner:SetAttribute("wheel", wid)
         owner:SetAttribute("ck-tabbed", tabs and true or nil)
+        owner:SetAttribute("ck-tabkey", tabs and tabKey or nil)
         -- Its key held (a party spell's wheel, or any with the hold option):
         -- if it is A, B, LB, RB or, for the tabbed wheel, the D-pad's left or
         -- right, the wheel's own keys while open, its release goes to them
@@ -1911,13 +1920,20 @@ end
 -- The tabbed wheel's tabs (WheelTabs.lua), each a wheel of its own; only
 -- those that hold something are gone through: the first ("ck-tab1"), and
 -- each one's neighbours, in a loop. "food" takes what "heal" would when that
--- tab is not there: no consumable is lost
+-- tab is not there: no consumable is lost.
+-- And the tab each other big wheel's key opens ("ck-tabof-c"; none: its
+-- wheel alone), asked: the consumables' button showed no other wheel. The
+-- consumables': the first of its two tabs that holds something (none: the
+-- first of all). The usable items', one of the player's: its own, while it
+-- is ticked and holds something (never another: the same moves there would
+-- use something else)
 function W:FillTabs(byKind, usable, bandage)
     local T, wheel = CK.WheelTabs, self.frame
     local healing = false
     local list = T:List()
     for _, tab in ipairs(list) do if tab.on and tab.id == "heal" then healing = true end end
-    local live = {}
+    local live, holds = {}, {}
+    local consumables, first = false, nil
     for _, tab in ipairs(list) do
         if tab.on then
             local entries
@@ -1933,10 +1949,22 @@ function W:FillTabs(byKind, usable, bandage)
             end
             local pages = paged(entries)
             self.lists[tab.wid] = pages
-            if store(wheel, tab.wid, pages, bandage) > 0 then live[#live + 1] = tab.wid end
+            local full = store(wheel, tab.wid, pages, bandage) > 0
+            if full then
+                live[#live + 1] = tab.wid
+                holds[tab.wid] = true
+            end
+            if tab.id == "heal" or tab.id == "food" then
+                consumables = true
+                if full then first = first or tab.wid end
+            end
         end
     end
     put(wheel, "ck-tab1", live[1])
+    local open = settings().tabsOnAll ~= false
+    put(wheel, "ck-tabof-c", open and consumables and settings().enabled and (first or live[1]) or nil)
+    put(wheel, "ck-tabof-u", open and holds.i and settings().usableEnabled ~= false and "i" or nil)
+    for n = 1, W.MY_MAX do put(wheel, "ck-tabof-" .. n, open and holds["w" .. n] and "w" .. n or nil) end
     for i, wid in ipairs(live) do
         put(wheel, "ck-next-" .. wid, live[i % #live + 1])
         put(wheel, "ck-prev-" .. wid, live[(i - 2) % #live + 1])

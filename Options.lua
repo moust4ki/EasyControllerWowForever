@@ -1080,6 +1080,12 @@ local function tabRows(b)
         onA = function()
             G:StartBind("wheel:tabs", { render = refresh, refused = function(why) Config:Toast(why, true) end })
         end })
+    b.check({ id = "tabs_all", label = L.TABS_ALL, tip = L.TIP_TABS_ALL,
+        get = function() return settings().wheel.tabsOnAll ~= false end,
+        set = function(v)
+            settings().wheel.tabsOnAll = v and true or false
+            CK.ConsumableWheel:Fill()
+        end })
     b.header(L.TABS_H)
     for _, tab in ipairs(T:List()) do
         local id = tab.id

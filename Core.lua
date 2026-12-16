@@ -115,6 +115,9 @@ local DEFAULTS = {
         -- The tabbed wheel's tabs, in order, "-" before one not ticked
         -- (WheelTabs.lua); empty: its own order
         tabs = {},
+        -- The other big wheels' buttons open it too, each on its tab (off:
+        -- each its wheel alone)
+        tabsOnAll = true,
         -- Every wheel: hold its key to show it, let go to use (off: press)
         hold = false,
         -- The stick that aims them: "left" or "right" (a party spell's: the right)
