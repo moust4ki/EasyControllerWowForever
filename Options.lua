@@ -120,7 +120,7 @@ local function moduleRows(b)
             s.wheel.enabled = v
             CK.ConsumableWheel:Fill()
         end,
-        onY = function() Config:SetTab("wheels", 2) end, yVerb = L.V_SETTINGS })
+        onY = function() Config:SetTab("wheels", "consumables") end, yVerb = L.V_SETTINGS })
     local V = CK.Vibration
     local vib = V:Settings()
     local events = 0
@@ -1061,13 +1061,220 @@ local function wheelPositionRows(b)
         end })
 end
 
+---------------------------------------------------------------------------
+-- The tabbed wheel (WheelTabs.lua): its button, its tabs (ticked, moved)
+---------------------------------------------------------------------------
+local function refresh() if Config:IsOpen() then Config:Render() end end
+
+local TAB_TIPS = { heal = "TIP_TAB_HEAL", food = "TIP_TAB_FOOD", usable = "TIP_TAB_USABLE", emotes = "TIP_TAB_EMOTES" }
+local function tabRows(b)
+    local T = CK.WheelTabs
+    local G = CK.Guide
+    b.header(L.TABS_NAME)
+    b.value({ id = "tabs_key", label = L.TABS_BUTTON, tip = L.TIP_TABS_BUTTON, verb = L.V_CHOOSE,
+        text = function()
+            if G.mode == "bind" and G.binding == "wheel:tabs" then return L.TABS_BIND_NOW end
+            local keys = G.KeysOf("wheel:tabs")
+            return #keys > 0 and table.concat(keys, ", ", 1, math.min(2, #keys)) or L.LBL_NO_BUTTON
+        end,
+        onA = function()
+            G:StartBind("wheel:tabs", { render = refresh, refused = function(why) Config:Toast(why, true) end })
+        end })
+    b.check({ id = "tabs_all", label = L.TABS_ALL, tip = L.TIP_TABS_ALL,
+        get = function() return settings().wheel.tabsOnAll ~= false end,
+        set = function(v)
+            settings().wheel.tabsOnAll = v and true or false
+            CK.ConsumableWheel:Fill()
+        end })
+    b.header(L.TABS_H)
+    for _, tab in ipairs(T:List()) do
+        local id = tab.id
+        b.check({ id = "tab_" .. id, label = T:Name(id), get = function() return tab.on end,
+            tip = L[TAB_TIPS[id] or (id:find("^chat:") and "TIP_TAB_CHAT" or "TIP_TAB_OWN")] .. "\n\n" .. L.TIP_TAB,
+            set = function(v)
+                if not T:SetOn(id, v) then Config:Toast(format(L.TABS_FULL, T.MAX), true) end
+            end,
+            onMove = function(delta) return T:Move(id, delta) and "tab_" .. id or nil end })
+    end
+    b.button({ id = "tabs_reset", label = L.TABS_RESET, tip = L.TIP_TABS_RESET,
+        disabled = function() return #(settings().wheel.tabs or {}) == 0 end,
+        func = function()
+            T:Reset()
+            Config:Toast(L.TOAST_TABS_RESET)
+        end })
+end
+
+-- Its emotes: which are in the wheel
+local function emoteRows(b)
+    local T = CK.WheelTabs
+    b.header(L.SEC_EMOTES)
+    b.info(L.EMOTES_INFO)
+    for _, e in ipairs(T.EMOTES) do
+        b.check({ id = "emote_" .. e.token, label = T.EmoteLabel(e), title = L["EMOTE_" .. e.token], tip = L.TIP_EMOTE,
+            get = function() return T:EmoteOn(e.token) end,
+            set = function(v) T:SetEmote(e.token, v) end })
+    end
+end
+
+-- Its phrases, a language at a time: rewritten, moved, deleted, added
+local phraseLang
+local function languageName(lang)
+    for _, l in ipairs(CK.LANGUAGES) do if l.key == lang then return l.name end end
+    return lang
+end
+local function phraseRows(b)
+    local T = CK.WheelTabs
+    phraseLang = phraseLang or T.CLIENT
+    local lang = phraseLang
+    b.header(L.SEC_WHEEL_PHRASES)
+    b.choice({ id = "ph_lang", label = L.LBL_PHRASE_LANG, tip = L.TIP_PHRASE_LANG,
+        text = function() return languageName(phraseLang) end,
+        step = function(d)
+            for i, l in ipairs(T.LANGS) do
+                if l == phraseLang then
+                    phraseLang = T.LANGS[(i - 1 + d) % #T.LANGS + 1]
+                    return
+                end
+            end
+        end })
+    local list = T:Phrases(lang)
+    for i, text in ipairs(list) do
+        local id = "ph_" .. i
+        b.value({ id = id, label = text, text = tostring(i), tip = L.TIP_PHRASE, verb = L.V_EDIT,
+            onA = function()
+                Config:AskText({ kicker = L.SEC_WHEEL_PHRASES, text = text, help = L.PHRASE_HELP, maxLetters = 240,
+                    onDone = function(new) T:SetPhrase(lang, i, new) end })
+            end,
+            onMove = function(delta) return T:MovePhrase(lang, i, delta) and "ph_" .. (i + delta) or nil end,
+            -- Deleted at the second press
+            onY = function()
+                if Config:IsArmed(id) then
+                    Config:Disarm()
+                    T:SetPhrase(lang, i, "")
+                else
+                    Config:Arm(id, "Y")
+                end
+            end,
+            yVerb = L.V_DELETE })
+    end
+    b.button({ id = "ph_add", label = L.PHRASE_ADD, tip = L.TIP_PHRASE_ADD,
+        func = function()
+            if #T:Phrases(lang) >= T.MAX_PHRASES then
+                return Config:Toast(format(L.PHRASE_FULL, T.MAX_PHRASES), true)
+            end
+            Config:AskText({ kicker = L.SEC_WHEEL_PHRASES, text = "", help = L.PHRASE_HELP, maxLetters = 240,
+                onDone = function(new) T:AddPhrase(lang, new) end })
+        end })
+    b.button({ id = "ph_reset", label = L.PHRASE_RESET, tip = L.TIP_PHRASE_RESET, danger = true, armedLabel = L.LBL_PRESS_AGAIN,
+        disabled = not T:PhrasesChanged(lang),
+        func = function()
+            T:ResetPhrases(lang)
+            Config:Toast(L.TOAST_PHRASE_RESET)
+        end })
+end
+
+---------------------------------------------------------------------------
+-- The wheels' look (WheelLooks.lua): its two pictures side by side, the one
+-- picked for every big wheel
+---------------------------------------------------------------------------
+local LookCards = { cell = 1 }
+do
+    local K = CK.ConfigKit
+    local KC = K.C
+    local CARD = 184
+    local NAMES = { crown = { "LOOK_CROWN", "TIP_LOOK_CROWN", "ck_look_card_crown" },
+        ring = { "LOOK_RING", "TIP_LOOK_RING", "ck_look_card_ring" } }
+    function LookCards:Build(list)
+        local f = CK.NewFrame("Frame", nil, list)
+        f:SetAllPoints()
+        f:Hide()
+        self.frame = f
+        local head = K.Text(f, 15, KC.title)
+        head:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 2, -25)
+        head:SetText(L.SEC_WHEEL_LOOK)
+        local line = K.Solid(f, KC.line2, 1, "BORDER")
+        line:SetHeight(1)
+        line:SetPoint("TOPLEFT", 0, -30)
+        line:SetPoint("TOPRIGHT", 0, -30)
+        f.cards = {}
+        for i, key in ipairs(CK.WheelLooks.LOOKS) do
+            local c = CK.NewFrame("Button", nil, f)
+            c:SetSize(CARD, CARD + 34)
+            c:SetPoint("TOPLEFT", (i - 1) * (CARD + 12), -40)
+            c.box = K.Box(c, 4, 2, "BACKGROUND")
+            c.box:SetPoints(c)
+            c.art = c:CreateTexture(nil, "ARTWORK")
+            c.art:SetTexture(K.TEX .. NAMES[key][3])
+            c.art:SetPoint("TOP", 0, -8)
+            c.art:SetSize(CARD - 16, CARD - 16)
+            c.name = K.Text(c, 16, KC.cream)
+            c.name:SetPoint("BOTTOM", 0, 10)
+            c.name:SetJustifyH("CENTER")
+            c:SetScript("OnClick", function()
+                local page = Config:Page()
+                if page.SetZone then page:SetZone("list") end
+                LookCards.cell = i
+                LookCards:Pick()
+            end)
+            f.cards[i] = c
+        end
+    end
+    function LookCards:Render(_, focused)
+        for i, c in ipairs(self.frame.cards) do
+            local key = CK.WheelLooks.LOOKS[i]
+            local on = CK.WheelLooks:Key() == key
+            local here = focused and i == self.cell
+            c.box:SetColors(KC.boxBg, 0.9, here and KC.focus or (on and KC.slot or KC.line1), 1)
+            c.name:SetText(on and format("%s (%s)", L[NAMES[key][1]], L.WHEEL_TYPE_CURRENT) or L[NAMES[key][1]])
+            c.name:SetTextColor(unpack(on and KC.focus or KC.cream))
+            c.art:SetAlpha((on or here) and 1 or 0.6)
+        end
+    end
+    function LookCards:Pick()
+        local key = CK.WheelLooks.LOOKS[self.cell]
+        if CK.WheelLooks:Key() ~= key then
+            CK.WheelLooks:Set(key)
+            Config:Toast(format(L.TOAST_LOOK, L[NAMES[key][1]]))
+        end
+        Config:Render()
+    end
+    function LookCards:Press(_, name)
+        if name == "LEFT" then
+            if self.cell == 1 then return false end
+            self.cell = 1
+        elseif name == "RIGHT" then
+            self.cell = 2
+        elseif name == "A" then
+            self:Pick()
+            return true
+        else
+            return name == "UP" or name == "DOWN"
+        end
+        Config:Render()
+        return true
+    end
+    function LookCards:Detail()
+        local key = CK.WheelLooks.LOOKS[self.cell]
+        return { title = L[NAMES[key][1]], body = L[NAMES[key][2]] .. "\n\n" .. L.LOOK_INFO }
+    end
+    function LookCards:Help()
+        local H = K.H
+        return { H({ "DPAD_LR" }, L.V_MOVE), H({ "A" }, L.V_CHOOSE, "A"), H({ "LB", "RB" }, L.V_TAB, "RB"),
+            H({ "B" }, L.V_BACK, "B") }
+    end
+end
+
 Config.pages.wheels = CK.MyWheels:TabPage(Config.NewRailPage({
     key = "wheels",
     sections = {
+        { key = "tabs", label = L.SEC_TABS, tip = L.TABS_INFO, rows = tabRows },
         { key = "mine", label = L.MYWHEEL_H, tip = L.MYWHEEL_INFO, view = CK.MyWheels.Grid },
         { key = "consumables", label = L.SEC_CONSUMABLES, rows = consumableRows,
             tip = function() return format(L.WHEEL_INFO2, CK.ConsumableWheel.StickWords()) end },
         { key = "usable", label = L.SEC_USABLE, tip = L.USABLE_INFO, rows = usableRows },
+        { key = "emotes", label = L.SEC_EMOTES, tip = L.EMOTES_INFO, rows = emoteRows },
+        { key = "phrases", label = L.SEC_WHEEL_PHRASES, tip = L.WHEEL_PHRASES_INFO, rows = phraseRows },
+        { key = "look", label = L.SEC_WHEEL_LOOK, tip = L.LOOK_INFO, view = LookCards },
         { key = "open", label = L.SEC_WHEEL_OPEN, tip = L.TIP_SEC_WHEEL_OPEN, rows = wheelOpenRows },
         { key = "position", label = L.SEC_POSITION, tip = L.TIP_SEC_WHEELPOS, rows = wheelPositionRows },
     },

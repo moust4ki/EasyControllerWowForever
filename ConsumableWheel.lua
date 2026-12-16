@@ -2,10 +2,10 @@ local _, CK = ...
 local L = CK.L
 
 -- Module "consumables wheel": a key of its own (Gamepad tab, or the game's key
--- bindings) opens a wheel of consumables from the bags, drawn in the style of
--- the game's own radial menu (Claude Design): as many sections as the page
--- holds items (2 items: two halves, 5: five sections), up to 8 a page, LB /
--- RB turn the pages (up to 3). Food, drink,
+-- bindings) opens a wheel of consumables from the bags, drawn by one of our
+-- two looks (WheelLooks.lua): as many sections as the page holds items (2
+-- items: two halves, 5: five sections), up to 8 a page, LB / RB turn the
+-- pages (up to 3). Food, drink,
 -- health and mana potions, healthstone, mana gem, bandages, buff food,
 -- elixirs and flasks, scrolls. Its key opens it, the left stick chooses (the
 -- choice stays when it goes back to the middle; the right stick is the
@@ -31,6 +31,12 @@ local L = CK.L
 -- a key of its own, 8 slots on one page, spells, items or macros. The open
 -- wheel is the "wheel" attribute: "c" (consumables) or "1" to "8".
 --
+-- And the tabbed wheel ("t" for its key): the wheels of its tabs
+-- (WheelTabs.lua: what heals, what is eaten, the usable items, emotes,
+-- phrases, the player's own), one after the other with LB / RB, each one's
+-- pages with the D-pad's left and right. "ck-tabbed" says it is the one
+-- open; its tabs are wheels like the others ("h", "o", "e", "qfr", "w3").
+--
 -- And the party spells' wheels ("p" and the spell's ID): a spell put on a
 -- key from the Gamepad tab's Party list opens a small wheel like the game's
 -- flyouts (hunter aspects), centred on the button that holds the spell (the
@@ -48,27 +54,11 @@ local SEGMENTS, PAGES = 8, 3
 W.MY_MAX = 8
 local MAX = SEGMENTS * PAGES
 local AIM = 0.5     -- the stick aims past half its course
--- The wheel's art (Claude Design, design/radial/wheel/geometry.json): 512 x
--- 512, its crown from 75 to 213 from the middle. Like the game's radial
--- menu: the icons a little inside the crown's middle, each name beside its
--- icon on the outer side (GameFontNormal, 80 x 40)
+-- The wheels' frame. What is drawn in it, and where each slot's button goes,
+-- is the look's (WheelLooks.lua); a small wheel's buttons: ICON_RADIUS apart
 local WHEEL_SIZE, ICON_RADIUS, SLOT = 512, 128, 46
-local LABEL_W, LABEL_H, LABEL_GAP = 80, 40, 60
--- The section overlays (highlight, veil) cut to their section: { width,
--- height, x, y } with x, y their centre from the wheel's (y up), for section
--- 1 (tools/wheel_textures.py)
-local OVERLAY = {
-    [1] = { 512, 512, 0, 0 },
-    [2] = { 512, 256, 0, 110 },
-    [3] = { 512, 256, 0, 130 },
-    [4] = { 512, 256, 0, 137 },
-    [5] = { 256, 256, 0, 140 },
-    [6] = { 256, 256, 0, 142 },
-    [7] = { 256, 256, 0, 142 },
-    [8] = { 256, 256, 0, 143 },
-}
--- The banner under the wheel, sized for its two lines
-local BANNER_W, BANNER_H = 360, 64
+-- A small wheel's buttons, and a big one's without a place of its own
+local BUTTON = SLOT + 14
 -- A party spell's wheel: its members' places (you, then party1 to party4),
 -- their direction from the middle: you at the bottom, then clockwise every
 -- fifth of a turn (member 1 on the left)
@@ -103,6 +93,11 @@ W.isSmall = isSmall
 -- character's: walking on while choosing.
 local function isDpad(wid) return type(wid) == "string" and wid:sub(1, 1) == "d" end
 W.isDpad = isDpad
+-- A phrase to send ("say": on the group's channel) or a command run as it is
+-- ("cmd": an emote, a phrase starting with "/")
+local function isText(kind) return kind == "say" or kind == "cmd" end
+-- A wheel of phrases ("qfr")
+local function isTalk(wid) return type(wid) == "string" and wid:sub(1, 1) == "q" end
 -- The D-pad: each direction's slot (the cross's order: up, then clockwise)
 local DPAD_SLOTS = { UP = 1, RIGHT = 2, DOWN = 3, LEFT = 4 }
 local DPAD_KEYS = { UP = "PADDUP", RIGHT = "PADDRIGHT", DOWN = "PADDDOWN", LEFT = "PADDLEFT" }
@@ -164,6 +159,187 @@ local function tooltipText(id)
         end
     end
     return table.concat(parts, "\n"):lower()
+end
+
+-- What using an item does, from its own text ("Use: Restores 2148 health
+-- over 30 sec. Must remain seated while eating. If you spend..."): what it
+-- restores, then for the buff foods what they give. Nil: nothing said.
+-- (asked: the wheel named the food, not whether it is for health or mana)
+-- Spaces and letters written out: in some systems "%s" takes the second
+-- half of an "à"
+local SPACE, LETTER = "[ \t\r\n]", "a-z\128-\255"
+-- The game's "Use:": its word, and its colon as the language writes it
+local function useWord() return (ITEM_SPELL_TRIGGER_ONUSE or "Use:"):match("^([^ :\194]+)(.*)$") end
+
+local function useText(id)
+    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return nil end
+    local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+    local word = useWord()
+    for _, line in ipairs(ok and type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+        local text = line.leftText
+        if type(text) == "string" and not secret(text) then
+            text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\194\160", " "):gsub(SPACE .. "+", " ")
+            if word and text:sub(1, #word) == word then
+                -- (French puts a space before the colon)
+                local said = text:sub(#word + 1):match("^ ?: ?(.+)$")
+                if said then return said end
+            end
+        end
+    end
+end
+
+-- The sentences of a text: a full stop, then a capital ("30 Sek. 2148
+-- Gesundheit" is one)
+local function sentences(text)
+    local list, from = {}, 1
+    for stop, after in text:gmatch("()%. ()[A-Z\195]") do
+        list[#list + 1] = text:sub(from, stop - 1)
+        from = after
+    end
+    list[#list + 1] = text:sub(from):gsub("%.$", "")
+    return list
+end
+
+local HEAL_COLOR, MANA_COLOR = "|cff7ddc6b", "|cff6fb7ff"
+-- Between "well fed" and its first number: "and gain" (longer: words that
+-- say what is gained, kept)
+local WELL_FED_LINK = 18
+
+-- What each kind gives back
+local GIVES = { food = "health", buffFood = "health", healthPotion = "health", healthstone = "health", bandage = "health",
+    drink = "mana", manaPotion = "mana", manaGem = "mana" }
+
+-- Where a text has a word (a whole one: French "devient" holds "vie", its
+-- health)
+local function wordAt(s, word)
+    word = word:lower():gsub("%p", "%%%0")
+    return (s:lower():find("%f[" .. LETTER .. "]" .. word .. "%f[^" .. LETTER .. "]"))
+end
+local function restoring(s) return wordAt(s, HEALTH or "health"), wordAt(s, MANA or "mana") end
+
+-- An item's use: the part that says what it gives back, where it says
+-- health and mana (nil: it doesn't), the sentences, how many that part took
+local function useOf(id)
+    local text = useText(id)
+    if not text then return nil end
+    -- (its own cooldown, in brackets at the end: the slot shows it)
+    text = text:gsub(" *%b() *$", "")
+    local list = sentences(text)
+    local first, at = list[1], 1
+    local heals, restores = restoring(first)
+    -- Health or mana named further on only: up to there (cut too soon at an
+    -- abbreviation's full stop)
+    local later, orMana = restoring(text)
+    while (later or orMana) and not (heals or restores) and list[at + 1] do
+        at = at + 1
+        first = first .. ". " .. list[at]
+        heals, restores = restoring(first)
+    end
+    return first, heals, restores, list, at
+end
+
+-- `cat`: its kind (an English bandage heals "damage", a healthstone gives
+-- "life": health all the same)
+function W.Effect(id, cat)
+    local first, heals, restores, list, at = useOf(id)
+    if not first then return nil end
+    if not (heals or restores) and (cat == "bandage" or cat == "healthstone") then heals = 1 end
+    if (heals == nil) ~= (restores == nil) then first = (heals and HEAL_COLOR or MANA_COLOR) .. first .. "|r" end
+    local fed = names().wellFed
+    for i = at + 1, fed and #list or 0 do
+        local from, to = list[i]:lower():find(fed:lower(), 1, true)
+        if from then
+            local number = list[i]:find("%d", to + 1)
+            local gain = list[i]:sub(to + 1)
+            if number and number - to <= WELL_FED_LINK then
+                local _, colon = useWord()
+                gain = (colon or ":") .. " " .. list[i]:sub(number)
+            end
+            return first .. "\n" .. fed .. gain
+        end
+    end
+    return first
+end
+
+-- A text's numbers, each as it is written ("7 500", "2,148", "5%") and where
+local function numbersOf(s)
+    local list, at = {}, 1
+    while true do
+        local from, to = s:find("%d+", at)
+        if not from then return list end
+        while true do
+            local _, more = s:find("^[ ,.]%d%d%d", to + 1)
+            if not more or s:find("^%d", more + 1) then break end
+            to = more
+        end
+        local _, percent = s:find("^ ?%%", to + 1)
+        to = percent or to
+        list[#list + 1] = { from = from, to = to, text = s:sub(from, to) }
+        at = to + 1
+    end
+end
+
+-- The number said before a word ("70 to 90 points of mana": "70-90")
+local RANGE = { ["à"] = true, to = true, bis = true, a = true, ["-"] = true }
+local function amountBefore(s, numbers, word)
+    local found
+    for i, n in ipairs(numbers) do if n.to < word then found = i end end
+    if not found then return nil end
+    local n, before = numbers[found], numbers[found - 1]
+    if before and RANGE[s:sub(before.to + 1, n.from - 1):gsub(" ", "")] then return before.text .. "-" .. n.text end
+    return n.text
+end
+
+-- "Health" inside a text: small, but in German
+local function small(word)
+    if GetLocale() == "deDE" then return word end
+    return word:sub(1, 1):lower() .. word:sub(2)
+end
+
+-- What an item gives back, for under its icon: "2148 health" in green,
+-- "4410 mana" in blue, and the buff of a buff food. Nil: nothing of those
+-- (an elixir: its name says it)
+function W.Short(id, cat)
+    local kind = GIVES[cat]
+    local first, heals, restores, list, at = nil, nil, nil, nil, nil
+    if kind then first, heals, restores, list, at = useOf(id) end
+    if not first then return nil end
+    local numbers, parts = numbersOf(first), {}
+    local function add(color, word, amount)
+        parts[#parts + 1] = color .. (amount and amount .. " " or "") .. small(word) .. "|r"
+    end
+    if heals then add(HEAL_COLOR, HEALTH or "health", amountBefore(first, numbers, heals)) end
+    if restores then add(MANA_COLOR, MANA or "mana", amountBefore(first, numbers, restores)) end
+    if #parts == 0 then
+        -- Neither word said: its kind's, the highest number (not its seconds)
+        local best, most
+        for _, n in ipairs(numbers) do
+            local value = tonumber((n.text:gsub("%D", "")))
+            if value and (not most or value > most) then best, most = n.text, value end
+        end
+        if not best then return nil end
+        add(kind == "mana" and MANA_COLOR or HEAL_COLOR, kind == "mana" and MANA or HEALTH or kind, best)
+    end
+    local fed = names().wellFed
+    for i = at + 1, fed and #list or 0 do
+        if list[i]:lower():find(fed:lower(), 1, true) then
+            parts[#parts + 1] = fed
+            break
+        end
+    end
+    return table.concat(parts, "\n")
+end
+
+-- Under an icon: its name, and what it gives back
+function W.Caption(e)
+    local short = e.kind == "item" and W.shorts and W.shorts[e.id]
+    if e.kind == "item" and not short then
+        local ok, text = pcall(W.Short, e.id, e.cat)
+        short = ok and text or nil
+        -- (nothing: perhaps its text isn't there yet)
+        if short and W.shorts then W.shorts[e.id] = short end
+    end
+    return W.EntryName(e), short or nil
 end
 
 -- Forever's camping items (Camp Chair, Mana Well, Loom...), placed near a
@@ -288,8 +464,6 @@ end
 -- What the wheel shows: those not hidden, as entries
 function W:ScanUsable()
     local items = {}
-    -- (turned off: Wheels > Usable items, or the guide)
-    if settings().usableEnabled == false then return items end
     for _, c in ipairs(self:UsableCandidates()) do
         if not c.hidden and #items < MAX then
             items[#items + 1] = { kind = "item", id = c.id, cat = c.quest and "quest" or "usable" }
@@ -401,6 +575,12 @@ function W:Diagnose()
     local hiddenCount = 0
     for _, c in ipairs(self:UsableCandidates()) do if c.hidden then hiddenCount = hiddenCount + 1 end end
     CK:Print(L.USABLE_DIAG, wheel and wheel:GetAttribute("ck-u-total") or 0, hiddenCount)
+    -- The tabbed wheel's tabs that hold something, in order
+    local tabs = {}
+    for _, wid in ipairs(self.tabs or {}) do
+        tabs[#tabs + 1] = format("%s (%d)", CK.WheelTabs:WheelName(wid), wheel and wheel:GetAttribute("ck-" .. wid .. "-total") or 0)
+    end
+    CK:Print(L.TABS_DIAG, #tabs > 0 and table.concat(tabs, ", ") or "-")
     local seen = {}
     for bag = 0, NUM_BAG_SLOTS or 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
@@ -458,9 +638,8 @@ local function rank(id, cat)
     return (minLevel or 0) * 1000 + (itemLevel or 0)
 end
 
--- { id, cat }: the best of each kind, then the other variants (an option),
--- at most 12, each next to its kind
-function W:Scan()
+-- The consumables of the bags, by kind (the ones ticked), the best first
+function W:Collect()
     local s = settings()
     local byKind, seen = {}, {}
     for bag = 0, NUM_BAG_SLOTS or 4 do
@@ -477,20 +656,31 @@ function W:Scan()
             end
         end
     end
+    for _, list in pairs(byKind) do
+        table.sort(list, function(a, b) return a.rank > b.rank end)
+    end
+    return byKind
+end
+
+-- { id, cat }: the best of each kind, then the other variants (an option),
+-- at most MAX, each next to its kind. `takes`: which kinds (a tab's; all)
+function W:Scan(byKind, takes)
+    byKind = byKind or self:Collect()
     local items = {}
-    for _, cat in ipairs(W.CATEGORIES) do
-        local list = byKind[cat]
-        if list then
-            table.sort(list, function(a, b) return a.rank > b.rank end)
-            if #items < MAX then items[#items + 1] = list[1] end
+    local function kinds(fn)
+        for _, cat in ipairs(W.CATEGORIES) do
+            if byKind[cat] and (not takes or takes(cat)) then fn(byKind[cat]) end
         end
     end
-    if s.variants then
-        for _, cat in ipairs(W.CATEGORIES) do
-            for i = 2, #(byKind[cat] or {}) do
-                if #items < MAX then items[#items + 1] = byKind[cat][i] end
+    kinds(function(list)
+        if #items < MAX then items[#items + 1] = list[1] end
+    end)
+    if settings().variants then
+        kinds(function(list)
+            for i = 2, #list do
+                if #items < MAX then items[#items + 1] = list[i] end
             end
-        end
+        end)
     end
     table.sort(items, function(a, b)
         if a.cat ~= b.cat then return CATEGORY_INDEX[a.cat] < CATEGORY_INDEX[b.cat] end
@@ -515,9 +705,16 @@ local PREFIXES = ",SHIFT-,CTRL-,ALT-,CTRL-SHIFT-,ALT-SHIFT-,ALT-CTRL-,ALT-CTRL-S
 -- "-n": how many the page holds; the slots' buttons go around the wheel in
 -- as many sections ("ck-x5-2": slot 2 of 5's direction). A party spell's
 -- wheel: each member's own place ("ck-pdx-2"), nearer the middle; a member
--- who isn't there gets no button
+-- who isn't there gets no button. A big wheel's slot: the place and size the
+-- look gave it ("-x", "-y", "-w", "-h").
+-- A phrase ("say") goes to the raid, the party, or is said: chosen now, at
+-- each opening and each tab; a command ("cmd") as it is
 local APPLY_PAGE = [[
     local wid = owner:GetAttribute("wheel") or "c"
+    local group = PlayerInGroup()
+    local channel = group == "raid" and "ra" or (group and "p" or "s")
+    owner:SetAttribute("ck-channel", channel)
+    channel = "/" .. channel .. " "
     local party = strsub(wid, 1, 1) == "p"
     local small = party or strsub(wid, 1, 1) == "m" or strsub(wid, 1, 1) == "d"
     local key = "ck-" .. wid .. "-" .. (owner:GetAttribute("page") or 1) .. "-"
@@ -527,31 +724,28 @@ local APPLY_PAGE = [[
         local b = owner:GetFrameRef("slot" .. i)
         local kind, value = owner:GetAttribute(key .. i .. "-t"), owner:GetAttribute(key .. i)
         local unit = owner:GetAttribute(key .. i .. "-u")
-        b:SetAttribute("type", kind)
+        local text = (kind == "cmd" and value) or (kind == "say" and channel .. value) or nil
+        b:SetAttribute("type", text and "macro" or kind)
         b:SetAttribute("item", kind == "item" and value or nil)
         b:SetAttribute("spell", kind == "spell" and value or nil)
         b:SetAttribute("macro", kind == "macro" and value or nil)
+        b:SetAttribute("macrotext", text)
         b:SetAttribute("unit", unit)
         if kind and i <= n and (not party or UnitExists(unit)) then
-            local x = owner:GetAttribute(party and ("ck-pdx-" .. i) or ("ck-x" .. n .. "-" .. i))
-            local y = owner:GetAttribute(party and ("ck-pdy-" .. i) or ("ck-y" .. n .. "-" .. i))
+            local x, y = owner:GetAttribute(key .. i .. "-x"), owner:GetAttribute(key .. i .. "-y")
+            if small or not (x and y) then
+                x = radius * owner:GetAttribute(party and ("ck-pdx-" .. i) or ("ck-x" .. n .. "-" .. i))
+                y = radius * owner:GetAttribute(party and ("ck-pdy-" .. i) or ("ck-y" .. n .. "-" .. i))
+            end
+            b:SetWidth(not small and owner:GetAttribute(key .. i .. "-w") or owner:GetAttribute("ck-button"))
+            b:SetHeight(not small and owner:GetAttribute(key .. i .. "-h") or owner:GetAttribute("ck-button"))
             b:ClearAllPoints()
-            b:SetPoint("CENTER", owner, "CENTER", radius * x, radius * y)
+            b:SetPoint("CENTER", owner, "CENTER", x, y)
             b:Show()
         else
             b:Hide()
         end
     end
-]]
-
--- LB / RB: the previous or next page
-local PAGE = [[
-    if not down then return false end
-    local pages = owner:GetAttribute("ck-" .. (owner:GetAttribute("wheel") or "c") .. "-pages") or 1
-    if pages < 2 then return false end
-    owner:SetAttribute("page", ((owner:GetAttribute("page") or 1) - 1 + (button == "LB" and -1 or 1)) % pages + 1)
-    ]] .. APPLY_PAGE .. [[
-    return false
 ]]
 
 -- `slot`: the slot the left stick points at now (past half its course), else
@@ -584,10 +778,41 @@ local AIMED = [[
     if slot > 0 and not owner:GetFrameRef("slot" .. slot):IsShown() then slot = 0 end
 ]]
 
+-- LB / RB ("LB", "RB"): the previous or next page; in the tabbed wheel, the
+-- previous or next wheel of its tabs (each one's neighbours: "ck-next-h",
+-- "ck-prev-h"), from its first page. The D-pad left and right there ("PREV",
+-- "NEXT"): the pages. On the press: the release of the key that opened the
+-- wheel turns nothing.
+-- What the stick aims at is another slot then: noted again, for the stick
+-- let go to use (else it used the slot aimed at before)
+local PAGE = [[
+    if not down then return false end
+    local from = owner:GetAttribute("wheel") or "c"
+    local back = button == "LB" or button == "PREV"
+    if owner:GetAttribute("ck-tabbed") and (button == "LB" or button == "RB") then
+        local to = owner:GetAttribute((back and "ck-prev-" or "ck-next-") .. from)
+        if not to or to == from then return false end
+        owner:SetAttribute("wheel", to)
+        owner:SetAttribute("page", 1)
+    else
+        local pages = owner:GetAttribute("ck-" .. from .. "-pages") or 1
+        if pages < 2 then return false end
+        owner:SetAttribute("page", ((owner:GetAttribute("page") or 1) - 1 + (back and -1 or 1)) % pages + 1)
+    end
+    ]] .. APPLY_PAGE .. AIMED .. [[
+    owner:SetAttribute("ck-aim", slot)
+    owner:SetAttribute("ck-aimlen", 0)
+    return false
+]]
+
 -- Opening: shown, the sticks taken from the camera and the character (like
 -- the game's own wheels), the keys it uses taken while it is open
 local SHOW = [[
     owner:SetAttribute("page", 1)
+    -- (in another wheel's place: its keys given back first, the D-pad's)
+    owner:ClearBindings()
+    -- Which opening this is: a press noted with it is this wheel's own
+    owner:SetAttribute("ck-serial", (owner:GetAttribute("ck-serial") or 0) + 1)
     ]] .. APPLY_PAGE .. [[
     owner:Show()
     for prefix in gmatch(owner:GetAttribute("ck-prefixes"), "([^,]*),") do
@@ -607,6 +832,15 @@ local SHOW = [[
             for dir in gmatch("UP,RIGHT,DOWN,LEFT,", "([^,]+),") do
                 owner:SetBindingClick(true, prefix .. owner:GetAttribute("ck-dkey-" .. dir), "ControllerKeyboardWheelDpad", dir)
             end
+        end
+    end
+    -- The tabbed wheel: LB / RB go through its wheels, the D-pad's left and
+    -- right through a wheel's pages (kept on a wheel of one page too: a
+    -- press there would cast what the bar has on it)
+    if owner:GetAttribute("ck-tabbed") then
+        for prefix in gmatch(owner:GetAttribute("ck-prefixes"), "([^,]*),") do
+            owner:SetBindingClick(true, prefix .. "PADDLEFT", "ControllerKeyboardWheelPage", "PREV")
+            owner:SetBindingClick(true, prefix .. "PADDRIGHT", "ControllerKeyboardWheelPage", "NEXT")
         end
     end
     if first == "p" or first == "m" or (owner:GetAttribute("ck-letgo") and first ~= "d") then
@@ -640,8 +874,26 @@ local HIDE = [[
 -- button's centre on the screen, else where the wheels go), the wheel frame
 -- made small (never pushed back by the screen's edges); the next other wheel
 -- puts it back where the wheels go ("ck-home-*", set by Place).
+--
+-- The tabbed wheel's key ("t"): always on its first tab that holds something
+-- ("ck-tab1"; none: opens nothing), so the same moves give the same thing;
+-- open, it is that of whatever wheel its tabs show. The other big wheels'
+-- keys open it too (option), each on its own tab ("ck-tabof-c": W:FillTabs);
+-- "ck-tabkey" is the key that opened it.
 local TOGGLE = [[
     local wid = self:GetAttribute("ck-wheel") or "c"
+    local tabKey = wid
+    local tab = owner:GetAttribute(wid == "t" and "ck-tab1" or ("ck-tabof-" .. wid))
+    local tabs = (wid == "t" or tab) and true or false
+    if tabs then wid = tab or "t" end
+    local shown = owner:IsShown()
+    -- Its own wheel is the one open (the same wheel may be a tab)
+    local mine = (owner:GetAttribute("ck-tabbed") or false) == tabs
+    if mine and tabs then
+        mine = owner:GetAttribute("ck-tabkey") == tabKey
+    elseif mine then
+        mine = owner:GetAttribute("wheel") == wid
+    end
     -- (a party spell's wheel, a mini wheel, a D-pad wheel: the same small
     -- wheel, on its button)
     local dpad = strsub(wid, 1, 1) == "d"
@@ -649,10 +901,10 @@ local TOGGLE = [[
     local release = (button and strsub(button, 1, 4) == "ckup") or (not down and self:GetAttribute("ck-down"))
     self:SetAttribute("ck-down", down and true or false)
     if release then
-        if owner:GetAttribute("wheel") == wid then owner:SetAttribute("ck-open-held", nil) end
+        if mine then owner:SetAttribute("ck-open-held", nil) end
         -- A D-pad wheel: its key let go leaves it open (the D-pad chooses)
         if dpad then return false end
-        if not ((party or owner:GetAttribute("ck-hold")) and owner:IsShown() and owner:GetAttribute("wheel") == wid) then
+        if not ((party or owner:GetAttribute("ck-hold")) and shown and mine) then
             return false
         end
         ]] .. AIMED .. [[
@@ -666,7 +918,8 @@ local TOGGLE = [[
         self:SetAttribute("useOnKeyDown", false)
         return "s" .. slot
     end
-    if owner:IsShown() and owner:GetAttribute("wheel") == wid then
+    -- (the tabbed wheel another key opened, on this one's tab: closed too)
+    if shown and (mine or (tabs and owner:GetAttribute("ck-tabbed") and owner:GetAttribute("wheel") == wid)) then
         ]] .. HIDE .. [[
     elseif (owner:GetAttribute("ck-" .. wid .. "-total") or 0) > 0 then
         local homeP = owner:GetAttribute("ck-home-p") or "CENTER"
@@ -690,11 +943,13 @@ local TOGGLE = [[
             owner:SetAttribute("ck-moved", nil)
         end
         owner:SetAttribute("wheel", wid)
-        -- Its key held (a party spell's wheel): if it is A, B, LB or RB, the
-        -- wheel's own keys while open, its release goes to them (OPENER_UP);
-        -- a D-pad wheel's release uses nothing
-        owner:SetAttribute("ck-open-held", (party and not dpad) and true or nil)
-        owner:SetAttribute("ck-used-down", nil)
+        owner:SetAttribute("ck-tabbed", tabs and true or nil)
+        owner:SetAttribute("ck-tabkey", tabs and tabKey or nil)
+        -- Its key held (a party spell's wheel, or any with the hold option):
+        -- if it is A, B, LB, RB or, for the tabbed wheel, the D-pad's left or
+        -- right, the wheel's own keys while open, its release goes to them
+        -- (OPENER_UP); a D-pad wheel's release uses nothing
+        owner:SetAttribute("ck-open-held", (party or owner:GetAttribute("ck-hold")) and not dpad and self:GetAttribute("ck-own") or nil)
         ]] .. SHOW .. [[
     end
     return false
@@ -835,23 +1090,36 @@ local DONE = HIDE
 
 local CLOSE = HIDE .. " return false"
 
--- A party spell's wheel opened by A, B, LB or RB: those are the wheel's keys
--- while it is open, so the release of the key that opened it comes to them
--- (reported: a party spell on A, held, aimed, let go: nothing). Taken as
--- that key's release while none of them was pressed since the opening.
+-- A wheel opened by a key that is one of its own while it is open (a party
+-- spell on A; the tabbed wheel on LT + RT + D-pad right, held to show): the
+-- release of that key comes to the wheel's button (reported: a party spell
+-- on A, held, aimed, let go: nothing). The wheel's key on such a button says
+-- which one it is ("ck-own", see W:OwnToggle), kept until its release
+-- ("ck-open-held"): no other's counts (A let go after a jump, the wheel
+-- opened by a paddle meanwhile). Not if that button was pressed again since
+-- ("ck-press-RB" is the opening's number).
+-- Nothing aimed at: a party spell's wheel stays (a short press: aim, then
+-- A), a wheel held to show closes
 local OPENER_UP = [[
-    if not (owner:IsShown() and owner:GetAttribute("ck-open-held") and not owner:GetAttribute("ck-used-down")) then
+    if self:GetAttribute("ck-press-" .. tostring(button)) == owner:GetAttribute("ck-serial")
+        or not owner:IsShown() or owner:GetAttribute("ck-open-held") ~= (self:GetAttribute("ck-key") or button) then
         return false
     end
     owner:SetAttribute("ck-open-held", nil)
     ]] .. AIMED .. [[
-    if slot < 1 then return false end
+    if slot < 1 then
+        if not aimSmall then
+            ]] .. HIDE .. [[
+        end
+        return false
+    end
     self:SetAttribute("useOnKeyDown", false)
     return "s" .. slot, true
 ]]
 local function keyOf(snippet)
     return "if not down then " .. OPENER_UP .. " end\n"
-        .. "self:SetAttribute(\"useOnKeyDown\", true)\nowner:SetAttribute(\"ck-used-down\", true)\n" .. snippet
+        .. "self:SetAttribute(\"useOnKeyDown\", true)\n"
+        .. "self:SetAttribute(\"ck-press-\" .. tostring(button), owner:GetAttribute(\"ck-serial\"))\n" .. snippet
 end
 
 -- A button for the wheel's keys: a secure action button, its OnClick
@@ -902,6 +1170,7 @@ function W:Build()
         end
     end
     wheel:SetAttribute("ck-radius", ICON_RADIUS)
+    wheel:SetAttribute("ck-button", BUTTON)
     -- A party spell's wheel: its members' places, its size
     wheel:SetAttribute("ck-pradius", PARTY_RADIUS)
     for i, d in ipairs(PARTY_DIRS) do
@@ -935,6 +1204,11 @@ function W:Build()
     usable:SetAttribute("ck-wheel", "u")
     usable:SetAttribute("type", "click")
     self.usableToggle = usable
+    -- The tabbed wheel's key
+    local tabs = keyButton("ControllerKeyboardTabsToggle", wheel, TOGGLE, nil, "AnyDown", "AnyUp")
+    tabs:SetAttribute("ck-wheel", "t")
+    tabs:SetAttribute("type", "click")
+    self.tabsToggle = tabs
     -- The key of each wheel of the player's
     self.myToggles = {}
     for n = 1, W.MY_MAX do
@@ -947,10 +1221,12 @@ function W:Build()
     self.partyToggles = {}
     local use = keyButton("ControllerKeyboardWheelUse", wheel, keyOf(USE), DONE, "AnyDown", "AnyUp")
     use:SetAttribute("type", "click")
+    use:SetAttribute("ck-key", "A")
     use:HookScript("OnClick", function(_, _, down) if down ~= false then W:Log("A") end end)
     self.use = use
     local close = keyButton("ControllerKeyboardWheelClose", wheel, keyOf(CLOSE), DONE, "AnyDown", "AnyUp")
     close:SetAttribute("type", "click")
+    close:SetAttribute("ck-key", "B")
     -- The stick direction keys: their presses and releases move the choice
 
     local page = keyButton("ControllerKeyboardWheelPage", wheel, keyOf(PAGE), DONE, "AnyDown", "AnyUp")
@@ -986,35 +1262,9 @@ function W:Build()
     -- don't move (and food can be eaten: not while moving). Turned on each
     -- time it shows; its stick script is needed for the game to give it them.
     view:SetScript("OnGamePadStick", function() W:Track() end)
-    -- The wheel in as many sections as the page holds (set when drawn)
-    local bg = view:CreateTexture(nil, "BACKGROUND")
-    bg:SetPoint("CENTER")
-    bg:SetSize(WHEEL_SIZE, WHEEL_SIZE)
-    bg:SetTexture(TEX .. "ck_wheel_bg_8")
-    view.bg = bg
-    -- The aimed section
-    view.highlight = view:CreateTexture(nil, "BORDER")
-    view.highlight:Hide()
-    -- Under the wheel, the game's banner: the aimed item (or what to do);
-    -- below it, the pages and the help
-    view.bottom = view:CreateTexture(nil, "BACKGROUND")
-    view.bottom:SetPoint("TOP", bg, "BOTTOM", 0, 8)
-    atlas(view.bottom, "gamepad-radial-menu-bottomtext", function(t)
-        t:SetColorTexture(0, 0, 0, 0.5)
-    end)
-    view.bottom:SetSize(BANNER_W, BANNER_H)
-    view.name = view:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    view.name:SetPoint("TOP", view.bottom, "TOP", 0, -12)
-    view.name:SetWidth(BANNER_W - 30)
-    view.name:SetWordWrap(false)
-    view.count = view:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    view.count:SetPoint("TOP", view.name, "BOTTOM", 0, -4)
-    view.count:SetWidth(BANNER_W - 30)
-    view.count:SetWordWrap(false)
-    view.help = view:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    view.help:SetPoint("TOP", view.bottom, "BOTTOM", 0, -4)
-    view.pages = view:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    view.pages:SetPoint("TOP", view.help, "BOTTOM", 0, -4)
+    -- Its parts (WheelLooks.lua): the ring or the crown, the middle's texts,
+    -- the tabs, the help
+    CK.WheelLooks:Build(view)
     view:SetScript("OnUpdate", function() W:Track() end)
     view:SetScript("OnShow", function()
         -- (a D-pad wheel's: the character's, walking on while choosing)
@@ -1048,25 +1298,14 @@ function W:Build()
     for i = 1, SEGMENTS do
         local ix, iy = slotDir(i, SEGMENTS)
         ix, iy = ICON_RADIUS * ix, ICON_RADIUS * iy
-        local seg = {}
-        -- The grey veil over a section that can't be used
-        seg.disabled = view:CreateTexture(nil, "ARTWORK", nil, 2)
-        seg.disabled:Hide()
-        -- The item: a round slot of the gamepad bar's, its name further out
-        -- (both placed for the page's count when drawn)
-        seg.slot = CK.Paddles:CreateSlot(view, SLOT)
-        seg.slot:SetPoint("CENTER", bg, "CENTER", ix, iy)
-        seg.slot:Hide()
-        seg.label = view:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        seg.label:SetSize(LABEL_W, LABEL_H)
-        seg.label:SetJustifyH("CENTER")
-        seg.label:SetJustifyV("MIDDLE")
-        seg.label:SetWordWrap(true)
+        -- The item's round slot, its name, a phrase's: placed by the look
+        -- when drawn
+        local seg = CK.WheelLooks:NewSegment(view)
         self.segments[i] = seg
         -- The slot's own secure button: clicked by a stick, A, the key ("s3"),
         -- or the mouse
         local b = CK.NewFrame("Button", "ControllerKeyboardWheelSlot" .. i, wheel, "SecureActionButtonTemplate")
-        b:SetSize(SLOT + 14, SLOT + 14)
+        b:SetSize(BUTTON, BUTTON)
         -- On the wheel frame (the background's center): a protected frame can't
         -- be anchored to a texture
         b:SetPoint("CENTER", wheel, "CENTER", ix, iy)
@@ -1117,6 +1356,10 @@ function W:Build()
         close:SetAttribute("*clickbutton-s" .. i, b)
         page:SetAttribute("*clickbutton-s" .. i, b)
         self.toggle:SetAttribute("*clickbutton-s" .. i, b)
+        -- (the usable items' was left out: held to show, its release used
+        -- nothing and left the wheel open)
+        self.usableToggle:SetAttribute("*clickbutton-s" .. i, b)
+        self.tabsToggle:SetAttribute("*clickbutton-s" .. i, b)
         for _, t in ipairs(self.myToggles) do t:SetAttribute("*clickbutton-s" .. i, b) end
 
         self.buttons[i] = b
@@ -1482,29 +1725,56 @@ function W:BuildSeated()
     self.seated, self.seatedEvents = f, events
 end
 
+-- An attribute of the wheel's, set when it changes only: the bags change
+-- often, and each of these tells every listener
+local written = {}
+local function put(wheel, key, value)
+    if written[key] == value then return end
+    written[key] = value
+    wheel:SetAttribute(key, value)
+end
+
 -- A wheel's pages ({ page = { [slot] = entry } }) into its attributes. A
 -- page's `n`: its sections, kept even where empty (a D-pad wheel's 4: each
--- slot in its place); else as many as it holds
+-- slot in its place); else as many as it holds. A big wheel's slots: where
+-- the look puts each one's button
 local function store(wheel, wid, pages, unitOf)
     local total = 0
+    local big = not (isSmall(wid) or isDpad(wid))
     for page = 1, PAGES do
         local list = pages[page] or {}
-        wheel:SetAttribute("ck-" .. wid .. "-" .. page .. "-n", list.n or #list)
+        local n = list.n or #list
+        put(wheel, "ck-" .. wid .. "-" .. page .. "-n", n)
         for i = 1, SEGMENTS do
             local e = list[i]
             local key = "ck-" .. wid .. "-" .. page .. "-" .. i
-            wheel:SetAttribute(key .. "-t", e and e.kind or nil)
-            wheel:SetAttribute(key, e and (e.kind == "item" and ("item:" .. e.id)
-                or e.kind == "spell" and CK.Mapping.SpellCast(e.id) or e.name) or nil)
-            wheel:SetAttribute(key .. "-u", e and unitOf and unitOf(e) or nil)
+            put(wheel, key .. "-t", e and e.kind or nil)
+            put(wheel, key, e and (e.kind == "item" and ("item:" .. e.id)
+                or e.kind == "spell" and CK.Mapping.SpellCast(e.id) or isText(e.kind) and e.text or e.name) or nil)
+            put(wheel, key .. "-u", e and unitOf and unitOf(e) or nil)
+            local x, y, w, h
+            if e and big then x, y, w, h = CK.WheelLooks:Rect(e, i, n) end
+            put(wheel, key .. "-x", x)
+            put(wheel, key .. "-y", y)
+            put(wheel, key .. "-w", w)
+            put(wheel, key .. "-h", h)
             if e then total = total + 1 end
         end
     end
     local count = 0
     for page in pairs(pages) do count = math.max(count, page) end
-    wheel:SetAttribute("ck-" .. wid .. "-pages", math.max(1, count))
-    wheel:SetAttribute("ck-" .. wid .. "-total", total)
+    put(wheel, "ck-" .. wid .. "-pages", math.max(1, count))
+    put(wheel, "ck-" .. wid .. "-total", total)
     return total
+end
+
+-- The channel a phrase goes to now, as the secure code picks it: "ra", "p"
+-- or "s" (Phrases.lua's names); the open page's is in "ck-channel" (a group
+-- joined in a fight: its buttons keep the one they opened with)
+function W.SayChannel()
+    if IsInRaid and IsInRaid() then return "ra" end
+    if IsInGroup and IsInGroup() then return "p" end
+    return "s"
 end
 
 -- What the open wheel's page holds, into the slots' buttons (as the snippet)
@@ -1512,24 +1782,35 @@ function W:ApplyPage()
     local wheel = self.frame
     local wid = wheel:GetAttribute("wheel") or "c"
     local party = isParty(wid)
+    local small = isSmall(wid) or isDpad(wid)
     local key = "ck-" .. wid .. "-" .. (wheel:GetAttribute("page") or 1) .. "-"
     local n = wheel:GetAttribute(key .. "n") or 0
+    wheel:SetAttribute("ck-channel", W.SayChannel())
+    local channel = "/" .. W.SayChannel() .. " "
     for i, b in ipairs(self.buttons) do
         local unit = wheel:GetAttribute(key .. i .. "-u")
+        local x, y = wheel:GetAttribute(key .. i .. "-x"), wheel:GetAttribute(key .. i .. "-y")
+        b:SetSize(not small and wheel:GetAttribute(key .. i .. "-w") or BUTTON,
+            not small and wheel:GetAttribute(key .. i .. "-h") or BUTTON)
         if party and PARTY_DIRS[i] then
             b:ClearAllPoints()
             b:SetPoint("CENTER", wheel, "CENTER", PARTY_RADIUS * PARTY_DIRS[i][1], PARTY_RADIUS * PARTY_DIRS[i][2])
         elseif i <= n then
-            local x, y = slotDir(i, n)
-            local radius = (isMini(wid) or isDpad(wid)) and PARTY_RADIUS or ICON_RADIUS
+            if small or not (x and y) then
+                local radius = small and PARTY_RADIUS or ICON_RADIUS
+                x, y = slotDir(i, n)
+                x, y = radius * x, radius * y
+            end
             b:ClearAllPoints()
-            b:SetPoint("CENTER", wheel, "CENTER", radius * x, radius * y)
+            b:SetPoint("CENTER", wheel, "CENTER", x, y)
         end
         local kind, value = wheel:GetAttribute(key .. i .. "-t"), wheel:GetAttribute(key .. i)
-        b:SetAttribute("type", kind)
+        local text = (kind == "cmd" and value) or (kind == "say" and channel .. value) or nil
+        b:SetAttribute("type", text and "macro" or kind)
         b:SetAttribute("item", kind == "item" and value or nil)
         b:SetAttribute("spell", kind == "spell" and value or nil)
         b:SetAttribute("macro", kind == "macro" and value or nil)
+        b:SetAttribute("macrotext", text)
         b:SetAttribute("unit", unit)
         b:SetShown(kind ~= nil and i <= n and (not party or UnitExists(unit) and true or false))
     end
@@ -1614,6 +1895,33 @@ function W:PlacePartyKeys()
     for _, t in pairs(self.miniToggles or {}) do self:PlaceParty(t) end
 end
 
+-- The wheel's own keys while it is open, as its secure code names them: the
+-- buttons that can also open it
+local OWN_KEYS = { A = "A", B = "B", LB = "LB", RB = "RB", LEFT = "PREV", RIGHT = "NEXT" }
+local function ownKey(comboId)
+    return OWN_KEYS[(comboId or ""):match("^(%w+):") or ""]
+end
+
+-- A big wheel's key (`shared`) on a button ("RIGHT:LTRT"): on one of the
+-- wheel's own keys, a key of its own that says which ("ck-own": its release
+-- goes to the wheel, OPENER_UP); else the shared one
+function W:OwnToggle(shared, comboId)
+    local own = ownKey(comboId)
+    if not own then return shared end
+    self.ownToggles = self.ownToggles or {}
+    local name = shared:GetName() .. "_" .. own
+    local t = self.ownToggles[name]
+    if not t then
+        t = keyButton(name, self.frame, TOGGLE, nil, "AnyDown", "AnyUp")
+        t:SetAttribute("ck-wheel", shared:GetAttribute("ck-wheel"))
+        t:SetAttribute("ck-own", own)
+        t:SetAttribute("type", "click")
+        for i, b in ipairs(self.buttons) do t:SetAttribute("*clickbutton-s" .. i, b) end
+        self.ownToggles[name] = t
+    end
+    return t
+end
+
 -- A mini wheel's key on a button ("UP:LT", its input and layer: where it
 -- opens), like a party spell's: made the first time a key gets it (the
 -- Gamepad tab's bindings, out of combat). Only on a button: its key binding
@@ -1632,6 +1940,7 @@ function W:MiniToggle(n, comboId)
         t = keyButton("ControllerKeyboardMiniWheel" .. n .. "_" .. comboId:gsub("[^%w]", ""), self.frame, TOGGLE, nil,
             "AnyDown", "AnyUp")
         t:SetAttribute("ck-wheel", wid)
+        t:SetAttribute("ck-own", ownKey(comboId))
         t:SetAttribute("type", "click")
         for i, b in ipairs(self.buttons) do t:SetAttribute("*clickbutton-s" .. i, b) end
         t.ckCombo, t.ckMini = comboId, n
@@ -1659,6 +1968,7 @@ function W:PartyToggle(id, comboId)
         t = keyButton("ControllerKeyboardPartyWheel" .. id .. "_" .. comboId:gsub("[^%w]", ""), self.frame, TOGGLE, nil,
             "AnyDown", "AnyUp")
         t:SetAttribute("ck-wheel", "p" .. id)
+        t:SetAttribute("ck-own", ownKey(comboId))
         t:SetAttribute("type", "click")
         for i, b in ipairs(self.buttons) do t:SetAttribute("*clickbutton-s" .. i, b) end
         t.ckCombo, t.ckSpell = comboId, id
@@ -1675,6 +1985,91 @@ function W:PartyToggle(id, comboId)
     return t
 end
 
+-- Entries from the bags' items ({ id, cat }), and a row of entries cut into
+-- pages of 8
+local function entriesOf(items)
+    local list = {}
+    for i, item in ipairs(items) do list[i] = { kind = "item", id = item.id, cat = item.cat } end
+    return list
+end
+
+local function paged(list)
+    local pages = {}
+    for n, e in ipairs(list) do
+        if n > MAX then break end
+        local page = math.floor((n - 1) / SEGMENTS) + 1
+        pages[page] = pages[page] or {}
+        pages[page][(n - 1) % SEGMENTS + 1] = e
+    end
+    return pages
+end
+
+-- The kind of the items the player put in a wheel (a bandage goes on them)
+local function kindsOf(list)
+    for i = 1, SEGMENTS do
+        local e = list[i]
+        if e and e.kind == "item" and not e.cat then
+            local ok, cat = pcall(W.Category, e.id)
+            e.cat = ok and cat or nil
+        end
+    end
+end
+
+-- The tabbed wheel's tabs (WheelTabs.lua), each a wheel of its own; only
+-- those that hold something are gone through: the first ("ck-tab1"), and
+-- each one's neighbours, in a loop. "food" takes what "heal" would when that
+-- tab is not there: no consumable is lost.
+-- And the tab each other big wheel's key opens ("ck-tabof-c"; none: its
+-- wheel alone), asked: the consumables' button showed no other wheel. The
+-- consumables': the first of its two tabs that holds something (none: the
+-- first of all). The usable items', one of the player's: its own, while it
+-- is ticked and holds something (never another: the same moves there would
+-- use something else)
+function W:FillTabs(byKind, usable, bandage)
+    local T, wheel = CK.WheelTabs, self.frame
+    local healing = false
+    local list = T:List()
+    for _, tab in ipairs(list) do if tab.on and tab.id == "heal" then healing = true end end
+    local live, holds = {}, {}
+    local consumables, first = false, nil
+    for _, tab in ipairs(list) do
+        if tab.on then
+            local entries
+            if tab.id == "heal" then
+                entries = entriesOf(self:Scan(byKind, function(cat) return T.HEALING[cat] == true end))
+            elseif tab.id == "food" then
+                entries = entriesOf(self:Scan(byKind, healing and function(cat) return not T.HEALING[cat] end or nil))
+            elseif tab.id == "usable" then
+                entries = usable
+            else
+                entries = T:Entries(tab.id) or {}
+                kindsOf(entries)
+            end
+            local pages = paged(entries)
+            self.lists[tab.wid] = pages
+            local full = store(wheel, tab.wid, pages, bandage) > 0
+            if full then
+                live[#live + 1] = tab.wid
+                holds[tab.wid] = true
+            end
+            if tab.id == "heal" or tab.id == "food" then
+                consumables = true
+                if full then first = first or tab.wid end
+            end
+        end
+    end
+    put(wheel, "ck-tab1", live[1])
+    local open = settings().tabsOnAll ~= false
+    put(wheel, "ck-tabof-c", open and consumables and settings().enabled and (first or live[1]) or nil)
+    put(wheel, "ck-tabof-u", open and holds.i and settings().usableEnabled ~= false and "i" or nil)
+    for n = 1, W.MY_MAX do put(wheel, "ck-tabof-" .. n, open and holds["w" .. n] and "w" .. n or nil) end
+    for i, wid in ipairs(live) do
+        put(wheel, "ck-next-" .. wid, live[i % #live + 1])
+        put(wheel, "ck-prev-" .. wid, live[(i - 2) % #live + 1])
+    end
+    self.tabs = live
+end
+
 function W:Fill()
     if not CK.db then return end
     if InCombatLockdown() then
@@ -1688,27 +2083,18 @@ function W:Fill()
     wheel:SetAttribute("ck-hold", settings().hold and true or nil)
     -- Let the right stick go to use (option)
     wheel:SetAttribute("ck-letgo", W.LetGo() and true or nil)
-    self.lists = {}
-    -- The consumables: by kind, 8 a page
-    local items = settings().enabled and self:Scan() or {}
-    local pages = {}
-    for n, item in ipairs(items) do
-        local page = math.floor((n - 1) / SEGMENTS) + 1
-        pages[page] = pages[page] or {}
-        pages[page][(n - 1) % SEGMENTS + 1] = { kind = "item", id = item.id, cat = item.cat }
-    end
-    -- Bandages on yourself
-    store(wheel, "c", pages, function(e) return e.cat == "bandage" and "player" or nil end)
-    self.lists.c = pages
-    -- The usable items: 8 a page, quest items first
-    local upages = {}
-    for n, e in ipairs(self:ScanUsable()) do
-        local page = math.floor((n - 1) / SEGMENTS) + 1
-        upages[page] = upages[page] or {}
-        upages[page][(n - 1) % SEGMENTS + 1] = e
-    end
-    store(wheel, "u", upages)
-    self.lists.u = upages
+    self.lists, self.shorts = {}, {}
+    local byKind = self:Collect()
+    local bandage = function(e) return e.cat == "bandage" and "player" or nil end
+    -- The consumables: by kind, 8 a page (bandages on yourself)
+    local items = settings().enabled and self:Scan(byKind) or {}
+    self.lists.c = paged(entriesOf(items))
+    store(wheel, "c", self.lists.c, bandage)
+    -- The usable items: 8 a page, quest items first (turned off: Wheels >
+    -- Usable items, or the guide)
+    local usable = self:ScanUsable()
+    self.lists.u = paged(settings().usableEnabled ~= false and usable or {})
+    store(wheel, "u", self.lists.u)
     -- The player's own: one page, each slot where it was put
     local MW = CK.MyWheels
     for n = 1, W.MY_MAX do
@@ -1727,22 +2113,16 @@ function W:Fill()
             end
         end
         local own = { [1] = list }
-        for i = 1, SEGMENTS do
-            local e = list[i]
-            if e and e.kind == "item" and not e.cat then
-                local ok, cat = pcall(W.Category, e.id)
-                e.cat = ok and cat or nil
-            end
-        end
+        kindsOf(list)
         -- A mini wheel, a D-pad wheel: its own name ("m3", "d3"), opened by
         -- its button only (its key binding's wheel left empty: opens nothing)
-        local bandage = function(e) return e.cat == "bandage" and "player" or nil end
         for wid, kind in pairs({ [tostring(n)] = "wheel", ["m" .. n] = "stick", ["d" .. n] = "dpad" }) do
             local pages = style == kind and own or {}
             store(wheel, wid, pages, bandage)
             self.lists[wid] = pages
         end
     end
+    self:FillTabs(byKind, usable, bandage)
     -- The party spells' (their names follow the spell book's ranks), and
     -- where each key's button is
     for _, t in pairs(self.partyToggles) do self:StoreParty(t.ckSpell) end
@@ -1752,8 +2132,16 @@ function W:Fill()
     -- The open wheel emptied: closed
     local open = wheel:GetAttribute("wheel") or "c"
     if wheel:IsShown() and (wheel:GetAttribute("ck-" .. open .. "-total") or 0) == 0 then
-        wheel:Hide()
-        ClearOverrideBindings(wheel)
+        -- (one of the tabbed wheel's: its first tab that holds something)
+        local first = wheel:GetAttribute("ck-tabbed") and wheel:GetAttribute("ck-tab1")
+        if first then
+            open = first
+            wheel:SetAttribute("wheel", first)
+            wheel:SetAttribute("page", 1)
+        else
+            wheel:Hide()
+            ClearOverrideBindings(wheel)
+        end
     end
     if wheel:IsShown() then
         local pages = wheel:GetAttribute("ck-" .. open .. "-pages") or 1
@@ -1779,6 +2167,7 @@ end
 function W.EntryName(e)
     if e.kind == "item" then return C_Item.GetItemNameByID(e.id) or ("item:" .. e.id) end
     if e.kind == "spell" then return CK.Mapping.SpellName(e.id) or ("spell:" .. e.id) end
+    if isText(e.kind) then return e.name or e.text end
     return e.name
 end
 
@@ -1788,6 +2177,7 @@ function W.EntryIcon(e)
         return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e.id)
             or (GetSpellTexture and GetSpellTexture(e.id))
     end
+    if isText(e.kind) then return e.icon end
     local _, icon = GetMacroInfo(e.name)
     return icon
 end
@@ -1885,26 +2275,50 @@ local function tintIcon(icon, state, far)
     if c then icon:SetVertexColor(c[1], c[2], c[3]) else icon:SetVertexColor(1, 1, 1) end
 end
 
--- A big wheel's section: its icon, its veil and its name's colour (gold,
--- grey when it can't be used)
+-- A big wheel's slot: its icon, grey and faded when it can't be used
 local function paintUsable(seg, item, combat)
     local state = entryState(item, combat)
     tintIcon(seg.slot.icon, state, false)
-    seg.disabled:SetShown(state == "off")
-    local color = state == "off" and DISABLED_FONT_COLOR or NORMAL_FONT_COLOR
-    if color then seg.label:SetTextColor(color:GetRGB()) end
+    seg.slot.icon:SetAlpha(state == "off" and 0.45 or 1)
+    seg.caption:SetAlpha(state == "off" and 0.55 or 1)
+    return state
+end
+
+-- What A does in a wheel: send a phrase, do an emote, use
+local function actionWord(e)
+    if not (e and isText(e.kind)) then return L.WHEEL_USE end
+    return e.emote and L.WHEEL_DO or L.WHEEL_SEND
+end
+
+-- The bottom line: the pages (the D-pad's in the tabbed wheel, LB / RB's
+-- alone), A or the stick let go, B
+local function helpLine(tabbed, page, pages, entry)
+    local h = function(key) return CK:GlyphMarkup(key, 16) end
+    local parts = {}
+    if pages > 1 then
+        local text = format(L.WHEEL_PAGE, page, pages)
+        parts[1] = tabbed and h("DPAD_LR") .. " " .. text or h("LB") .. " " .. text .. " " .. h("RB")
+    end
+    if W.LetGo() then
+        parts[#parts + 1] = h("RS") .. " " .. L.WHEEL_LETGO
+    else
+        parts[#parts + 1] = h("A") .. " " .. actionWord(entry)
+    end
+    parts[#parts + 1] = h("B") .. " " .. L.WHEEL_CLOSE
+    return table.concat(parts, "     ")
 end
 
 ---------------------------------------------------------------------------
--- Drawing: the page's items (icons, names, counts, cooldowns, the veil on
--- what can't be used now), the pages' dots, the highlight on the aimed
--- segment (a stick, or the D-pad's choice), the aimed item's name
+-- Drawing: the page's items (icons, counts, cooldowns, grey what can't be
+-- used now), where the look puts them (WheelLooks.lua), the one aimed at
+-- and its name in the middle
 ---------------------------------------------------------------------------
 function W:Paint()
     if not (self.frame and self.lists) then return end
     local combat = InCombatLockdown()
     local page = self.frame:GetAttribute("page") or 1
-    self.painted, self.paintedWheel = page, self.frame:GetAttribute("wheel") or "c"
+    local tabbed = self.frame:GetAttribute("ck-tabbed") and true or false
+    self.painted, self.paintedWheel, self.paintedTabs = page, self.frame:GetAttribute("wheel") or "c", tabbed
     -- A party spell's wheel, a mini wheel: drawn by their own frame
     if isParty(self.paintedWheel) then return self:PaintParty() end
     if isMini(self.paintedWheel) then return self:PaintMini() end
@@ -1912,80 +2326,24 @@ function W:Paint()
     if self.pview then self.pview:Hide() end
     self.view:SetAlpha(1)
     local list = self:PageItems()
-    local n = math.max(1, math.min(SEGMENTS, #list))
-    self.view.bg:SetTexture(TEX .. format("ck_wheel_bg_%d", n))
+    local n = math.min(SEGMENTS, #list)
+    local wheel, wid = self.frame, self.paintedWheel
     self.paintedCount = n
+    CK.WheelLooks:Paint({ wid = wid, list = list, n = n, segments = self.segments,
+        title = CK.WheelTabs:WheelName(wid), tabs = tabbed and self.tabs or nil, caption = W.Caption,
+        help = helpLine(tabbed, page, wheel:GetAttribute("ck-" .. wid .. "-pages") or 1, list[1]) })
     for i, seg in ipairs(self.segments) do
-        local item = list[i]
-        seg.slot:SetShown(item ~= nil)
-        seg.label:SetShown(item ~= nil)
-        if item then
-            W:PlaceSection(seg, i, n)
+        local item = i <= n and list[i] or nil
+        if item and not CK.WheelLooks.IsSay(item) then
             CK.Paddles.SetIcon(seg.slot.icon, W.EntryIcon(item))
             seg.slot.count:SetText(item.kind == "item" and (C_Item.GetItemCount and C_Item.GetItemCount(item.id) or 0) or "")
-            seg.label:SetText(W.EntryName(item) or "")
             paintUsable(seg, item, combat)
             paintCooldown(seg.slot.cooldown, item)
-        else
-            seg.disabled:Hide()
         end
     end
-    -- LB  o * o  RB, with more than one page
-    local pages = self.frame:GetAttribute("ck-" .. self.paintedWheel .. "-pages") or 1
-    local g = function(key) return CK:GlyphMarkup(key, 14) end
-    if pages > 1 then
-        local dots = {}
-        for p = 1, pages do
-            dots[#dots + 1] = format("|A:gamepad-radialgamemenu-cursorbg-%s:11:11|a", p == page and "neutral" or "inactive")
-        end
-        self.view.pages:SetText(g("LB") .. " " .. table.concat(dots, " ") .. " " .. g("RB"))
-    else
-        self.view.pages:SetText("")
-    end
-    local h = function(key) return CK:GlyphMarkup(key, 14) end
-    if W.LetGo() then
-        self.view.help:SetText(format("%s %s   %s %s", h("RS"), L.WHEEL_LETGO, h("B"), L.WHEEL_CLOSE))
-    else
-        self.view.help:SetText(format("%s %s   %s %s   %s %s", h(W.AimRight() and "RS" or "LS"), L.WHEEL_AIM, h("A"),
-            L.WHEEL_USE, h("B"), L.WHEEL_CLOSE))
-    end
-    -- Not "nothing aimed" (nil): the banner is written, even the first time
+    -- Not "nothing aimed" (nil): the middle is written, even the first time
     self.aimed = false
     self:Track()
-end
-
--- An overlay (highlight, veil) on section `i` of `n`: cut to section 1, so
--- turned about its own centre, then put where that centre goes
-function W:PlaceOverlay(texture, kind, i, n)
-    local o = OVERLAY[n]
-    local a = slotAngle(i, n)
-    local x, y = o[3] * math.cos(a) + o[4] * math.sin(a), -o[3] * math.sin(a) + o[4] * math.cos(a)
-    texture:SetTexture(TEX .. format("ck_wheel_%s_%d", kind, n))
-    texture:SetSize(o[1], o[2])
-    texture:ClearAllPoints()
-    texture:SetPoint("CENTER", self.view.bg, "CENTER", x, y)
-    texture:SetRotation(-a)
-end
-
--- A section's icon and name, for a page of `n`
-function W:PlaceSection(seg, i, n)
-    local dx, dy = slotDir(i, n)
-    seg.slot:ClearAllPoints()
-    seg.slot:SetPoint("CENTER", self.view.bg, "CENTER", ICON_RADIUS * dx, ICON_RADIUS * dy)
-    -- The name beside the icon, on the outer side, as the game's menu puts
-    -- it: beside it on the sides, above / below at the top and bottom, 30
-    -- across and 45 up / down on the diagonals
-    local ox, oy
-    if math.abs(dx) > 0.8 then
-        ox, oy = (dx > 0 and 1 or -1) * (LABEL_GAP + 4), 0
-    elseif math.abs(dx) < 0.3 then
-        ox, oy = 0, (dy > 0 and 1 or -1) * LABEL_GAP
-    else
-        ox, oy = (dx > 0 and 30 or -30), (dy > 0 and 45 or -45)
-    end
-    seg.label:ClearAllPoints()
-    seg.label:SetPoint("CENTER", seg.slot, "CENTER", ox, oy)
-    self:PlaceOverlay(seg.disabled, "off", i, n)
 end
 
 function W:Aimed()
@@ -2009,8 +2367,10 @@ function W:Track()
     if not self.frame then return end
     if not self.frame:IsShown() then self.ticked = nil end
     -- A page turned (LB / RB, secure), another wheel's key: draw it
+    -- (the same wheel, by its own key or as a tab: not the same drawing)
     if (self.frame:GetAttribute("page") or 1) ~= self.painted
-        or (self.frame:GetAttribute("wheel") or "c") ~= self.paintedWheel then
+        or (self.frame:GetAttribute("wheel") or "c") ~= self.paintedWheel
+        or (self.paintedTabs ~= nil and (self.frame:GetAttribute("ck-tabbed") and true or false) ~= self.paintedTabs) then
         self.ticked = nil
         return self:Paint()
     end
@@ -2028,29 +2388,53 @@ function W:Track()
     local i = self:Aimed()
     if i == self.aimed then return end
     self.aimed = i
-    local item = i and self:PageItems()[i]
-    local view = self.view
-    view.highlight:SetShown(item ~= nil)
-    local mine = tonumber(self.paintedWheel)
-    if not item then
+    CK.WheelLooks:Aim(i)
+    self:PaintMiddle(i)
+    if not i then
         self.ticked = nil
-        -- A wheel of the player's: its name
-        view.name:SetText(mine and CK.MyWheels and CK.MyWheels:Name(mine) or L.WHEEL_NOTHING)
-        view.count:SetText(format(mine and L.MYWHEEL_NOTHING_HINT or L.WHEEL_NOTHING_HINT, W.StickWords()))
-        return
-    end
-    self:PlaceOverlay(view.highlight, "sel", i, self.paintedCount or SEGMENTS)
-    view.name:SetText(W.EntryName(item) or "")
-    if item.kind == "item" then
-        local count = C_Item.GetItemCount and C_Item.GetItemCount(item.id) or 0
-        view.count:SetText(format("%s  -  %d", item.cat and L["WHEEL_CAT_" .. item.cat:upper()] or L.WHEEL_KIND_ITEM, count))
-    else
-        view.count:SetText(item.kind == "spell" and L.WHEEL_KIND_SPELL or L.WHEEL_KIND_MACRO)
-    end
-    if CK.Vibration and self.frame:IsShown() and i ~= self.ticked then
+    elseif CK.Vibration and self.frame:IsShown() and i ~= self.ticked then
         self.ticked = i
         CK.Vibration:Fire("wheelTick")
     end
+end
+
+-- The middle of a big wheel: what is aimed at and its kind (a phrase in
+-- full, and the channel it goes to), or what to do
+function W:PaintMiddle(i)
+    local Looks = CK.WheelLooks
+    local C = CK.ConfigKit.C
+    local list = self:PageItems()
+    local item = i and list[i]
+    local first = item or list[1]
+    local say = first and first.kind == "say"
+    -- Where a phrase goes, in the chat's colour for it
+    local line, lineColor = nil, Looks.WHITE
+    if say and CK.Phrases then
+        local channel = self.frame:GetAttribute("ck-channel") or W.SayChannel()
+        line = format(L.WHEEL_SENT_TO, CK.Phrases:ChannelName(channel))
+        lineColor = { CK.Phrases:ChannelColor(channel) }
+    end
+    if not item then
+        local ask = L.WHEEL_NOTHING_ANY
+        if first and Looks.IsSay(first) then ask = L.WHEEL_NOTHING_SAY
+        elseif first and first.emote then ask = L.WHEEL_NOTHING_EMOTE end
+        return Looks:Middle(ask, Looks.YELLOW, line or format(W.LetGo() and L.WHEEL_LETGO_HINT or L.MYWHEEL_NOTHING_HINT, W.StickWords()), lineColor)
+    end
+    if Looks.IsSay(item) then
+        return Looks:Middle(item.text, Looks.YELLOW, line or L.PH_COMMAND, lineColor, true)
+    end
+    local off = entryState(item, InCombatLockdown()) == "off"
+    if item.kind == "item" then
+        local count = C_Item.GetItemCount and C_Item.GetItemCount(item.id) or 0
+        -- What it does (how many are left: on its slot), else its kind
+        line = W.Effect(item.id, item.cat) or format("%s  -  %d", item.cat and L["WHEEL_CAT_" .. item.cat:upper()] or L.WHEEL_KIND_ITEM, count)
+        if off and count > 0 and InCombatLockdown() then line = L.WHEEL_NOT_IN_COMBAT end
+    elseif item.emote then
+        line = L.WHEEL_KIND_EMOTE
+    else
+        line = item.kind == "spell" and L.WHEEL_KIND_SPELL or L.WHEEL_KIND_MACRO
+    end
+    Looks:Middle(W.EntryName(item) or "", off and C.help or Looks.YELLOW, line, lineColor)
 end
 
 ---------------------------------------------------------------------------
@@ -2836,11 +3220,12 @@ function W:Toggle(which, comboId)
     local spell = type(which) == "string" and tonumber(which:match("^party:(%d+)$"))
     if spell then return self:PartyToggle(spell, comboId) end
     self:Build()
-    if which == "usable" then return self.usableToggle end
+    if which == "usable" then return self:OwnToggle(self.usableToggle, comboId) end
+    if which == "tabs" then return self:OwnToggle(self.tabsToggle, comboId) end
     local n = tonumber(which)
     -- A mini wheel, a D-pad wheel: its own key, on that button
     if n and CK.MyWheels and CK.MyWheels:Style(n) ~= "wheel" then return self:MiniToggle(n, comboId) end
-    return n and self.myToggles[n] or self.toggle
+    return self:OwnToggle(n and self.myToggles[n] or self.toggle, comboId)
 end
 
 ---------------------------------------------------------------------------
@@ -2877,9 +3262,11 @@ function W:Init()
         if event == "PLAYER_ENTERING_WORLD" then C_Timer.After(2, function() W:RenewStickKeys() end) end
         -- The party changed while a party spell's wheel is open: its members
         -- drawn again (their buttons too, out of combat)
+        -- (and a wheel of phrases: the channel they go to)
         if event == "GROUP_ROSTER_UPDATE" then
             local wheel = W.frame
-            if wheel and wheel:IsShown() and isParty(wheel:GetAttribute("wheel")) then
+            local open = wheel and wheel:GetAttribute("wheel")
+            if wheel and wheel:IsShown() and (isParty(open) or isTalk(open)) then
                 if not InCombatLockdown() then W:ApplyPage() end
                 W:Paint()
             end

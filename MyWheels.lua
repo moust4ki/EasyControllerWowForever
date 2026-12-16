@@ -134,6 +134,7 @@ function MW:Delete(id)
             if value == action then assigned[key] = nil end
         end
     end
+    CK.WheelTabs:Forget("own:" .. id)
     changed()
     CK.Mapping:Apply()
     CK.Paddles:Apply()
