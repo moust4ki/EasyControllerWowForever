@@ -161,6 +161,89 @@ local function tooltipText(id)
     return table.concat(parts, "\n"):lower()
 end
 
+-- What using an item does, from its own text ("Use: Restores 2148 health
+-- over 30 sec. Must remain seated while eating. If you spend..."): what it
+-- restores, then for the buff foods what they give. Nil: nothing said.
+-- (asked: the wheel named the food, not whether it is for health or mana)
+-- Spaces and letters written out: in some systems "%s" takes the second
+-- half of an "à"
+local SPACE, LETTER = "[ \t\r\n]", "a-z\128-\255"
+-- The game's "Use:": its word, and its colon as the language writes it
+local function useWord() return (ITEM_SPELL_TRIGGER_ONUSE or "Use:"):match("^([^ :\194]+)(.*)$") end
+
+local function useText(id)
+    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return nil end
+    local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+    local word = useWord()
+    for _, line in ipairs(ok and type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+        local text = line.leftText
+        if type(text) == "string" and not secret(text) then
+            text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\194\160", " "):gsub(SPACE .. "+", " ")
+            if word and text:sub(1, #word) == word then
+                -- (French puts a space before the colon)
+                local said = text:sub(#word + 1):match("^ ?: ?(.+)$")
+                if said then return said end
+            end
+        end
+    end
+end
+
+-- The sentences of a text: a full stop, then a capital ("30 Sek. 2148
+-- Gesundheit" is one)
+local function sentences(text)
+    local list, from = {}, 1
+    for stop, after in text:gmatch("()%. ()[A-Z\195]") do
+        list[#list + 1] = text:sub(from, stop - 1)
+        from = after
+    end
+    list[#list + 1] = text:sub(from):gsub("%.$", "")
+    return list
+end
+
+local HEAL_COLOR, MANA_COLOR = "|cff7ddc6b", "|cff6fb7ff"
+-- Between "well fed" and its first number: "and gain" (longer: words that
+-- say what is gained, kept)
+local WELL_FED_LINK = 18
+
+function W.Effect(id)
+    local text = useText(id)
+    if not text then return nil end
+    -- (its own cooldown, in brackets at the end: the slot shows it)
+    text = text:gsub(" *%b() *$", "")
+    -- (whole words: French "devient" holds "vie", its health)
+    local function says(s, word)
+        word = word:lower():gsub("%p", "%%%0")
+        return s:lower():find("%f[" .. LETTER .. "]" .. word .. "%f[^" .. LETTER .. "]") ~= nil
+    end
+    local function restoring(s) return says(s, HEALTH or "health"), says(s, MANA or "mana") end
+    local list = sentences(text)
+    local first, at = list[1], 1
+    local heals, restores = restoring(first)
+    -- Health or mana named further on only: up to there (cut too soon at an
+    -- abbreviation's full stop)
+    local later, orMana = restoring(text)
+    while (later or orMana) and not (heals or restores) and list[at + 1] do
+        at = at + 1
+        first = first .. ". " .. list[at]
+        heals, restores = restoring(first)
+    end
+    if heals ~= restores then first = (heals and HEAL_COLOR or MANA_COLOR) .. first .. "|r" end
+    local fed = names().wellFed
+    for i = at + 1, fed and #list or 0 do
+        local from, to = list[i]:lower():find(fed:lower(), 1, true)
+        if from then
+            local number = list[i]:find("%d", to + 1)
+            local gain = list[i]:sub(to + 1)
+            if number and number - to <= WELL_FED_LINK then
+                local _, colon = useWord()
+                gain = (colon or ":") .. " " .. list[i]:sub(number)
+            end
+            return first .. "\n" .. fed .. gain
+        end
+    end
+    return first
+end
+
 -- Forever's camping items (Camp Chair, Mana Well, Loom...), placed near a
 -- campfire: in the game's data, all of them consumables of the "other" kind
 -- between these two IDs. The Mana Well, the Fermenter and the Alchemy
@@ -2216,7 +2299,8 @@ function W:PaintMiddle(i)
     local off = entryState(item, InCombatLockdown()) == "off"
     if item.kind == "item" then
         local count = C_Item.GetItemCount and C_Item.GetItemCount(item.id) or 0
-        line = format("%s  -  %d", item.cat and L["WHEEL_CAT_" .. item.cat:upper()] or L.WHEEL_KIND_ITEM, count)
+        -- What it does (how many are left: on its slot), else its kind
+        line = W.Effect(item.id) or format("%s  -  %d", item.cat and L["WHEEL_CAT_" .. item.cat:upper()] or L.WHEEL_KIND_ITEM, count)
         if off and count > 0 and InCombatLockdown() then line = L.WHEEL_NOT_IN_COMBAT end
     elseif item.emote then
         line = L.WHEEL_KIND_EMOTE

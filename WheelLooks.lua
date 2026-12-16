@@ -23,13 +23,14 @@ local STEP = 0.245
 
 -- r: the slots' circle; say: the phrases' (the ring's dots); slot / aimed:
 -- a slot's size; hit: its button's; tip / tipSay: the pointer's middle;
--- name: the width of the middle's texts; title: its height, with tabs and
+-- name: the width of the middle's texts, room: the height they have there;
+-- title: its height, with tabs and
 -- without; tabs: their height (the ring) or radius (the crown); help: the
 -- bottom line's height
 local GEO = {
-    ring = { r = 174, say = 128, slot = 68, aimed = 88, hit = 84, tip = 116, tipSay = 108, name = 190, nameSay = 180,
+    ring = { r = 174, say = 128, slot = 68, aimed = 88, hit = 84, tip = 116, tipSay = 108, name = 190, room = 150, nameSay = 180,
         title = 243, titleAlone = 243, tabs = 281, tab = 34, tabOn = 44, help = -246 },
-    crown = { r = 163, say = 163, slot = 56, aimed = 60, hit = 76, tip = 92, tipSay = 92, name = 142, nameSay = 142,
+    crown = { r = 163, say = 163, slot = 56, aimed = 60, hit = 76, tip = 92, tipSay = 92, name = 142, room = 116, nameSay = 142,
         title = 317, titleAlone = 247, tabs = 270, tab = 39, tabOn = 49, help = -250 },
 }
 
@@ -153,7 +154,11 @@ function X:Build(view)
     -- (a phrase: smaller, a long one smaller still, to its whole length)
     view.words = centred(K.ChatText(view, 16, C.focusText), 190, 7)
     view.small = centred(K.ChatText(view, 12, C.focusText), 190, 11)
-    view.count = centred(K.ChatText(view, 15, C.cream2), 190, 3)
+    -- (an item's effect, a buff food's two)
+    view.count = centred(K.ChatText(view, 15, C.cream2), 190, 6)
+    -- (both smaller, when they would be taller than the middle)
+    view.name2 = centred(K.Text(view, 16, C.focusText), 190, 3)
+    view.count2 = centred(K.ChatText(view, 12, C.cream2), 190, 6)
     view.help = K.ChatText(view, 15, C.cream)
     view.help:SetJustifyH("CENTER")
 
@@ -457,25 +462,36 @@ function X:Aim(i)
 end
 
 -- The middle: a name over a line, both in the middle of the wheel whatever
--- their number of lines. `words`: the name is a phrase, in full
+-- their number of lines. `words`: the name is a phrase, in full. An item's
+-- long name and effect: smaller, to stay in the middle
 function X:Middle(name, nameColor, line, lineColor, words)
     local view, g = self.view, geo()
     local width = self.pic and isSay(self.pic.list[1]) and g.nameSay or g.name
     local long = words and #(name or "") > 100
     local top = long and view.small or words and view.words or view.name
-    for _, fs in ipairs({ view.name, view.words, view.small }) do fs:SetShown(fs == top) end
-    top:SetWidth(long and width + 10 or width)
-    view.count:SetWidth(width)
-    top:SetText(name or "")
-    view.count:SetText(line or "")
+    local under = view.count
+    local function fill()
+        top:SetWidth(long and width + 10 or width)
+        under:SetWidth(width)
+        top:SetText(name or "")
+        under:SetText(line or "")
+        return top:GetStringHeight() or 0, under:GetStringHeight() or 0
+    end
+    local a, b = fill()
+    if not words and a + 5 + b > g.room then
+        top, under = view.name2, view.count2
+        a, b = fill()
+    end
+    for _, fs in ipairs({ view.name, view.words, view.small, view.name2 }) do fs:SetShown(fs == top) end
+    view.count:SetShown(under == view.count)
+    view.count2:SetShown(under == view.count2)
     top:SetTextColor(nameColor[1], nameColor[2], nameColor[3])
-    view.count:SetTextColor(lineColor[1], lineColor[2], lineColor[3])
-    local a, b = top:GetStringHeight() or 0, view.count:GetStringHeight() or 0
+    under:SetTextColor(lineColor[1], lineColor[2], lineColor[3])
     local y = (a + 5 + b) / 2
     top:ClearAllPoints()
     top:SetPoint("TOP", view, "CENTER", 0, y)
-    view.count:ClearAllPoints()
-    view.count:SetPoint("TOP", view, "CENTER", 0, y - a - 5)
+    under:ClearAllPoints()
+    under:SetPoint("TOP", view, "CENTER", 0, y - a - 5)
 end
 
 -- The look picked (the Wheels tab): every big wheel, at once
