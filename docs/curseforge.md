@@ -38,14 +38,11 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.28.4
-Bugs you reported, fixed.
+## What's new in 1.28.5
+A bug of the rogues' poison menu, fixed.
 
-- **Your buttons back to the game's in a fight**: when a fight started at the wrong moment (RB held for the game's targeting, one of the addon's wheels open, the chat keyboard or the panel just closed), some of your buttons stayed the game's own until it ended. They are now set again as the fight starts.
-- **Triggers: press to switch, with LB + LT and RB + RT**: opening the pet's wheel, the aspects or the game's other class menus no longer switches the bars.
-- **Triggers: press to switch, with a window open**: the bar you switched on is still on when you close the bags or another window, and the triggers are no longer the game's for a whole fight when a window was open as it started. Tapping RB while you hold a trigger no longer drops that trigger's bar either.
-- **Game windows left open with the pad back on your character** (Select): closing the addon's panel or the quick phrases meanwhile no longer leaves you with the game's buttons.
-- **Paddles with a game function**: a key binding on a paddle alone (hide the interface, the map, another addon's key...) no longer turns off what you put on LT and RT with that paddle, when the paddle sends a keyboard key.
+- **The number on its button**: it could show 0, in red, with poisons in your bags, once an older rank had run out (Instant Poison used up, Instant Poison II carried). It is now the total of all the poisons in your bags, in a fight too. The icon, the glow and the colour are still those of the poison closest to running out, now with one rank looked at for each kind: the strongest you carry. A kind you have none left of still glows red.
+- **The low stock vibration** follows the same rule: no more vibration for an older rank running out with a newer one in your bags.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
@@ -231,7 +228,7 @@ Place the bar anywhere (mouse or D-pad), lock it; it keeps its place from the ga
 dark above the low threshold, orange at low, red at critical.
 For rogues, the **poison menu** (option): the poison counters become one button. A click lists your
 poisons, a click on one shows your two weapons, a click on a weapon applies it; a right click opens
-the bags. It works in combat.
+the bags. Its number is the total of the poisons you carry. It works in combat.
 
 **Hawk timers (hunters)**
 Your hawks (one or two at once) on the nameplate over your target, with their time left: the game's
