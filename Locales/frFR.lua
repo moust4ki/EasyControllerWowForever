@@ -606,6 +606,7 @@ CK.LOCALES.frFR = {
     WHEEL_CAT_ELIXIR = "Élixirs, flacons et autres potions",
     WHEEL_CAT_SCROLL = "Parchemins",
     WHEEL_USE = "Utiliser",
+    WHEEL_PLACE = "Poser",
     PARTY_ACTION = "%s (groupe/soins)",
     PARTY_CAST = "Viser, relâcher : lancer",
     PARTY_HINT = "Poussez le stick droit vers un membre, puis relâchez-le",

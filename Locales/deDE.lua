@@ -606,6 +606,7 @@ CK.LOCALES.deDE = {
     WHEEL_CAT_ELIXIR = "Elixiere, Fläschchen und andere Tränke",
     WHEEL_CAT_SCROLL = "Rollen",
     WHEEL_USE = "Benutzen",
+    WHEEL_PLACE = "Platzieren",
     PARTY_ACTION = "%s (Gruppe/Heiler)",
     PARTY_CAST = "Zielen, loslassen: wirken",
     PARTY_HINT = "Rechten Stick zu einem Mitglied drücken, dann loslassen",

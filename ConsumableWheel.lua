@@ -482,42 +482,101 @@ function W:SetUsableHidden(id, hide)
 end
 
 ---------------------------------------------------------------------------
--- The items one sets down (a sleeping bag, a campfire kit, a standard): the
--- game first shows a circle on the ground, and using the item again puts it
--- there. From a wheel, that meant opening it and picking the item a second
--- time (reported). Those go as a macro with the item twice: the circle, then
--- its place at once, where the screen is aimed ("cursor"). Should the second
--- line be refused (too far, the sky), the circle stays, as before.
--- Known: these two; any other is noted the first time it asks for a place.
--- Not a quest's item, nor one thrown at enemies: their place is aimed
+-- What one sets down (a sleeping bag, a campfire kit, a standard, a quest's
+-- item, a spell such as Flare): used from a wheel, the game shows a circle
+-- on the ground, and using it again puts it there. That meant opening the
+-- wheel and picking it a second time (reported); placed at once where the
+-- mouse cursor stood, it went anywhere ("out of range", reported). While the
+-- circle is up, X uses it again: the circle aimed with the camera, then X.
+-- B cancels it. Out of a fight only (no key can change in one): there, picked
+-- again in the wheel, as before
 ---------------------------------------------------------------------------
-local SET_DOWN = { [211527] = true, [279981] = true }
+local PLACE_KEY, CANCEL_KEY = "PAD3", "PAD2"
+local place = {}
 
-function W.SetDown(id)
-    local noted = settings().placed
-    return SET_DOWN[id] or (noted and noted[id]) or false
+function W:PlaceArmed() return place.armed or false end
+
+-- A key of the pad ours for the circle's time: the mapping leaves it alone
+function W:PlaceHolds(combo)
+    return place.armed and (combo == PLACE_KEY or combo == CANCEL_KEY) or false
 end
 
-local function setDownText(id)
-    return format("/use item:%d\n/use [@cursor] item:%d", id, id)
+-- Ours over the others' (the latest set wins): when armed, and after the
+-- mapping set its own again
+function W:KeepPlace()
+    if not place.armed or InCombatLockdown() then return end
+    SetOverrideBindingClick(place.owner, true, PLACE_KEY, place.button:GetName())
+    SetOverrideBindingClick(place.owner, true, CANCEL_KEY, place.cancel:GetName())
 end
 
--- Just used from a wheel: noted if the game now asks for a place on the
--- ground (not for an item or someone to use it on)
-function W:NoteSetDown(slot)
-    if self.wasTargeting or not (SpellIsTargeting and SpellIsTargeting()) then return end
+-- The circle gone (put down, cancelled, refused): X and B are the game's again
+function W:DisarmPlace()
+    if not place.armed or InCombatLockdown() then return end
+    place.armed = nil
+    ClearOverrideBindings(place.owner)
+    place.watch:Hide()
+    place.hint:Hide()
+end
+
+local function placeFrames()
+    if place.owner then return end
+    place.owner = CK.NewFrame("Frame")
+    -- X: what the slot did, once more
+    local b = CK.NewFrame("Button", "ControllerKeyboardPlaceConfirm", UIParent, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:Hide()
+    place.button = b
+    -- B: the game's own command
+    local c = CK.NewFrame("Button", "ControllerKeyboardPlaceCancel", UIParent, "SecureActionButtonTemplate")
+    c:RegisterForClicks("AnyUp")
+    c:SetAttribute("useOnKeyDown", false)
+    c:SetAttribute("type", "macro")
+    c:SetAttribute("macrotext", "/stopspelltarget")
+    c:Hide()
+    place.cancel = c
+    -- What X and B do, under the middle of the screen
+    local hint = CK.NewFrame("Frame", nil, UIParent)
+    hint:SetSize(300, 24)
+    hint:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
+    hint:SetFrameStrata("HIGH")
+    hint.text = hint:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hint.text:SetPoint("CENTER")
+    hint:Hide()
+    place.hint = hint
+    -- Watched while armed: the circle gone, or a fight about to start
+    local watch = CK.NewFrame("Frame")
+    watch:Hide()
+    watch:SetScript("OnUpdate", function()
+        if not (SpellIsTargeting and SpellIsTargeting()) then W:DisarmPlace() end
+    end)
+    watch:RegisterEvent("PLAYER_REGEN_DISABLED")
+    watch:SetScript("OnEvent", function() W:DisarmPlace() end)
+    place.watch = watch
+end
+
+-- Just used from a wheel's slot `b`: armed if the game now shows a circle on
+-- the ground (not a wait for an item or someone to use it on). A circle
+-- already there before it: another spell's, left alone (unless ours: the
+-- latest used then)
+function W:ArmPlace(b)
+    if InCombatLockdown() or (self.wasTargeting and not place.armed) then return end
+    if not (SpellIsTargeting and SpellIsTargeting()) then return end
     if (SpellCanTargetItem and SpellCanTargetItem()) or (SpellCanTargetItemID and SpellCanTargetItemID())
         or (SpellCanTargetUnit and SpellCanTargetUnit("player")) then return end
-    local entry = self:PageItems()[slot]
-    if not (entry and entry.kind == "item" and entry.id) or W.SetDown(entry.id) then return end
-    local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(entry.id)
-    if entry.cat == "quest" or classID == QUEST_CLASS then return end
-    if C_Item.IsHarmfulItem and C_Item.IsHarmfulItem(entry.id) then return end
-    local s = settings()
-    s.placed = s.placed or {}
-    s.placed[entry.id] = true
-    -- (in a fight: once it is over)
-    C_Timer.After(0, function() W:Fill() end)
+    local kind = b:GetAttribute("type")
+    if kind ~= "item" and kind ~= "spell" and kind ~= "macro" then return end
+    placeFrames()
+    local c = place.button
+    for _, key in ipairs({ "type", "item", "spell", "macro", "macrotext", "unit" }) do
+        c:SetAttribute(key, b:GetAttribute(key))
+    end
+    place.armed = true
+    self:KeepPlace()
+    place.hint.text:SetText(CK:GlyphMarkup("X", 18) .. " " .. L.WHEEL_PLACE .. "      "
+        .. CK:GlyphMarkup("B", 18) .. " " .. (CANCEL or "Cancel"))
+    place.hint:Show()
+    place.watch:Show()
 end
 
 ---------------------------------------------------------------------------
@@ -1388,7 +1447,7 @@ function W:Build()
             W:Log("use " .. i .. (spell and (" " .. tostring(spell)) or "") .. (unit and (" on " .. unit) or "") .. cd)
             W.castAt = GetTime()
             W:NoteMeal(i)
-            W:NoteSetDown(i)
+            W:ArmPlace(b)
         end)
         b:Hide()
         SecureHandlerSetFrameRef(wheel, "slot" .. i, b)
@@ -1790,10 +1849,8 @@ local function store(wheel, wid, pages, unitOf)
         for i = 1, SEGMENTS do
             local e = list[i]
             local key = "ck-" .. wid .. "-" .. page .. "-" .. i
-            -- (an item to set down: the macro that does it in one go)
-            local down = e and e.kind == "item" and W.SetDown(e.id)
-            put(wheel, key .. "-t", down and "cmd" or e and e.kind or nil)
-            put(wheel, key, e and (down and setDownText(e.id) or e.kind == "item" and ("item:" .. e.id)
+            put(wheel, key .. "-t", e and e.kind or nil)
+            put(wheel, key, e and (e.kind == "item" and ("item:" .. e.id)
                 or e.kind == "spell" and CK.Mapping.SpellCast(e.id) or isText(e.kind) and e.text or e.name) or nil)
             put(wheel, key .. "-u", e and unitOf and unitOf(e) or nil)
             local x, y, w, h

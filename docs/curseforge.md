@@ -222,8 +222,8 @@ stick, push it toward an item and let it go (option: Wheels › Opening › Let 
 **Usable items wheel**
 The same wheel for every item of your bags you can use, the consumables aside: a sleeping bag, a
 battle standard, a quest item to use somewhere, a quest's first page... Quest items first, then by
-name. An item to set down (a sleeping bag, a campfire kit) is placed at once, where the middle of the
-screen points. Give it a key in the Gamepad tab's Macros list. Wheels › Usable items lists what it holds: untick
+name. An item to set down (a sleeping bag, a campfire kit): once it is picked, the game's circle shows on
+the ground; aim it with the camera, then X puts it there and B cancels. Give it a key in the Gamepad tab's Macros list. Wheels › Usable items lists what it holds: untick
 an item to hide it from the wheel (it stays in your bags). The hearthstone is hidden by default. The
 wheel itself can be turned off there.
 
