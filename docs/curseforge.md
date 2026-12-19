@@ -213,7 +213,9 @@ around a disc) or as a **Ring** (round slots on a circle).
 A key of its own (any free button, or a back paddle in any trigger layer) opens a wheel drawn like
 the game's own radial menu, cut in as many sections as it holds (two items: two halves; five: five
 sections), up to 8 consumables a page, from your bags: food, drink, healing and mana potions,
-healthstone, mana gem, bandages, buff food, elixirs and flasks, scrolls, the best first. Under each icon,
+healthstone, mana gem, bandages, buff food, elixirs and flasks, scrolls, the best first, up to 5 pages.
+Every food and drink of the game is known (374, read from its data: rations, juices, raw fish, feasts and
+all that Cooking makes). Under each icon,
 its name and the health or mana it gives back; in the middle, what the one aimed at does.
 Point with the left stick (or the right one: Wheels › Opening › Stick that aims) and press A to use; B
 cancels; the mouse works too. Or hold its key, aim and let go to use (option). Or, aiming with the right
