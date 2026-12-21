@@ -2226,6 +2226,18 @@ function W.EntryIcon(e)
     return icon
 end
 
+-- What a slot shows the state of: a macro, the spell or item it runs now,
+-- as the game resolves it for its own bars (the paddles' P.MacroTarget;
+-- asked: a mini wheel's Volley macro showed no cooldown once used), else
+-- the slot itself
+local function shownEntry(e)
+    if e.kind ~= "macro" then return e end
+    local ok, kind, id = pcall(CK.Paddles.MacroTarget, e.name)
+    id = ok and tonumber(id)
+    if id and (kind == "spell" or kind == "item") then return { kind = kind, id = id } end
+    return e
+end
+
 local function entryCooldown(e)
     if e.kind == "item" then return C_Container.GetItemCooldown(e.id) end
     if e.kind == "spell" then
@@ -2270,6 +2282,7 @@ end
 -- secret (in combat): the game's duration object instead (seen in the
 -- taint log: the comparison refused at every paint, no cooldown drawn)
 local function paintCooldown(cd, e)
+    e = shownEntry(e)
     local ok, secret = pcall(function()
         local start, duration = entryCooldown(e)
         if hidden(start) or hidden(duration) then return true end
@@ -2290,6 +2303,7 @@ end
 -- not in the bags (or food in combat), a spell the game says can't be cast
 -- now
 local function entryState(e, combat)
+    e = shownEntry(e)
     if e.kind == "item" then
         local count = C_Item.GetItemCount and C_Item.GetItemCount(e.id) or 0
         return (count == 0 or (combat and OUT_OF_COMBAT[e.cat])) and "off" or nil
@@ -2910,9 +2924,10 @@ function W:RangeMini(now)
         local item = list[i]
         if item and s:IsShown() then
             local far = false
-            if item.kind == "spell" and UnitExists("target") then
+            local what = shownEntry(item)
+            if what.kind == "spell" and UnitExists("target") then
                 local ok, inRange = pcall(function()
-                    return C_Spell and C_Spell.IsSpellInRange and C_Spell.IsSpellInRange(item.id, "target")
+                    return C_Spell and C_Spell.IsSpellInRange and C_Spell.IsSpellInRange(what.id, "target")
                 end)
                 far = ok and inRange == false
             end
