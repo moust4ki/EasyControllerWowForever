@@ -5,7 +5,7 @@ local L = CK.L
 -- bindings) opens a wheel of consumables from the bags, drawn by one of our
 -- two looks (WheelLooks.lua): as many sections as the page holds items (2
 -- items: two halves, 5: five sections), up to 8 a page, LB / RB turn the
--- pages (up to 3). Food, drink,
+-- pages (up to 5). Food, drink,
 -- health and mana potions, healthstone, mana gem, bandages, buff food,
 -- elixirs and flasks, scrolls. Its key opens it, the left stick chooses (the
 -- choice stays when it goes back to the middle; the right stick is the
@@ -50,7 +50,7 @@ local L = CK.L
 local W = {}
 CK.ConsumableWheel = W
 
-local SEGMENTS, PAGES = 8, 3
+local SEGMENTS, PAGES = 8, 5
 W.MY_MAX = 8
 local MAX = SEGMENTS * PAGES
 local AIM = 0.5     -- the stick aims past half its course
@@ -349,8 +349,62 @@ end
 -- They go to the usable items' wheel
 local CAMP_FIRST, CAMP_LAST = 279938, 279990
 
+-- Every food and drink of the game, read from its own data (build
+-- 1.60.1.71542, wago.tools: ItemEffect, SpellEffect, SkillLineAbility): what
+-- is eaten or drunk seated (auras 84 and 85), the "Nutritious" ones, all
+-- that Cooking makes (feasts too, set down with X). Their kind, before the
+-- item's data has loaded and whatever its text says. Asked: rations, juices
+-- and spring water went to the mana potions (the healing tab), raw sagefish
+-- and the feasts nowhere. Any other item: by its data, as before
+local MEALS = {}
+for kind, list in pairs({
+    food = {
+        117, 414, 422, 761, 961, 1113, 1114, 1119, 1321, 1326, 1487, 1707,
+        2070, 2287, 2679, 3448, 3770, 3771, 3927, 4418, 4536, 4537, 4538, 4539,
+        4540, 4541, 4542, 4544, 4599, 4601, 4602, 4603, 4604, 4605, 4606, 4607,
+        4608, 4656, 5057, 5066, 5349, 5473, 5478, 5845, 6289, 6291, 6299, 6303,
+        6308, 6317, 6361, 6362, 6458, 6657, 6807, 7097, 7228, 7676, 8075, 8076,
+        8365, 8543, 8683, 8932, 8948, 8950, 8952, 8953, 8959, 9681, 11109, 11415,
+        11444, 11950, 12217, 12238, 12763, 13546, 13724, 13754, 13755, 13756, 13758, 13759,
+        13760, 13810, 13888, 13889, 13893, 16166, 16167, 16168, 16169, 16170, 16171, 17119,
+        17344, 17406, 17407, 17408, 18255, 18632, 18633, 18635, 19060, 19061, 19062, 19063,
+        19223, 19224, 19225, 19301, 19304, 19305, 19306, 19696, 19994, 19995, 19996, 20031,
+        20062, 20063, 20064, 20222, 20223, 20224, 20225, 20226, 20227, 20388, 20389, 20390,
+        21030, 21031, 21033, 21071, 21153, 21215, 21235, 21236, 21238, 21240, 21537, 21552,
+        22324, 22895, 23160, 23172, 23175, 23176, 221444, 232436, 232438, 238504, 238505, 238506,
+        240945, 248613, 249791, 249792, 249793, 249794, 249795, 249796, 249804, 251525, 251917, 252022,
+        252023, 252026, 252028, 252029, 252030, 252032, 260623, 260624, 260625, 260627, 260628, 262433,
+        267474, 272053, 272054, 272055, 275893, 278117, 278118, 278119, 278120, 278121, 278122, 278265,
+        278569, 282018, 287963,
+    },
+    drink = {
+        159, 1179, 1205, 1267, 1268, 1401, 1645, 1708, 2071, 2136, 2288, 3772,
+        3773, 4696, 4791, 5350, 8077, 8078, 8079, 8766, 9451, 13813, 17404, 17405,
+        18300, 19299, 19300, 19318, 19997, 21241, 23161, 227813, 231778, 247828, 249812, 249813,
+        249814, 249815, 249816, 252027, 252031, 273137, 285359, 286541, 287964,
+    },
+    buffFood = {
+        724, 733, 787, 1017, 1082, 2680, 2681, 2682, 2683, 2684, 2685, 2687,
+        2888, 3220, 3662, 3663, 3664, 3665, 3666, 3726, 3727, 3728, 3729, 4457,
+        4592, 4593, 4594, 5095, 5472, 5474, 5476, 5477, 5479, 5480, 5525, 5526,
+        5527, 6038, 6290, 6316, 6887, 6888, 6890, 7806, 7807, 7808, 8364, 8957,
+        10841, 11584, 12209, 12210, 12211, 12212, 12213, 12214, 12215, 12216, 12218, 12224,
+        13851, 13927, 13928, 13929, 13930, 13931, 13932, 13933, 13934, 13935, 16766, 16971,
+        17197, 17198, 17199, 17222, 18045, 18254, 20074, 20452, 20516, 21023, 21072, 21217,
+        21254, 206177, 238637, 238638, 238639, 238641, 238642, 246916, 249865, 249866, 249867, 249868,
+        249869, 249870, 249871, 249872, 249873, 249874, 249875, 249876, 250065, 250066, 250067, 250068,
+        250069, 250070, 250071, 250072, 250073, 250074, 250075, 250076, 250077, 250078, 250079, 250080,
+        250081, 252683, 263509, 263512, 267341, 268912, 268913, 274971, 274976, 277313, 279957, 286152,
+        287973, 287974,
+    },
+}) do
+    for _, id in ipairs(list) do MEALS[id] = kind end
+end
+W.MEALS = MEALS
+
 -- The kind of an item, or nil (not for the wheel)
 function W.Category(id)
+    if MEALS[id] then return MEALS[id] end
     if type(id) == "number" and id >= CAMP_FIRST and id <= CAMP_LAST then return nil end
     if HEALTHSTONES[id] then return "healthstone" end
     if MANA_GEMS[id] then return "manaGem" end

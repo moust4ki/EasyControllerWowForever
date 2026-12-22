@@ -608,8 +608,11 @@ first tab that holds something); an empty one is skipped.
 A key of its own opens a wheel of consumables from your bags (in the tabbed wheel, unless you turn that
 off), drawn in the style of the game's own radial menu and cut in as many sections as the page holds
 (two items: two halves; five: five sections), each one's name under its icon with the health or the mana
-it gives back; up to 8 per page, **LB / RB** turn the pages (up to 3). Food, drink, healing and mana potions, healthstone, mana gem, bandages (used on yourself), buff food,
-elixirs and flasks, scrolls. The best of each kind comes first (by the level it asks for, then its item level;
+it gives back; up to 8 per page, **LB / RB** turn the pages (up to 5). Food, drink, healing and mana potions, healthstone, mana gem, bandages (used on yourself), buff food,
+elixirs and flasks, scrolls. Every food and drink of the game is known by its ID (374, read from the
+game's data, build 1.60.1.71542: what is eaten or drunk seated, the battleground rations, the juices,
+raw sagefish, the feasts and all that Cooking makes), before the item's data has loaded; any other item
+by its data. The best of each kind comes first (by the level it asks for, then its item level;
 bandages by how much they heal), then the other variants you carry (an option); each
 kind can be left out (Wheels › Consumables).
 
