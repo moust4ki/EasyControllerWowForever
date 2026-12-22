@@ -375,12 +375,20 @@ configuration you had before profiles (1.9), if any: nothing is lost on an updat
 the look, the keyboard and the vibrations are the same for all.
 
 A character can have up to 5 profiles (1.14), each with its buttons, replaced buttons, wheels and the
-game's gamepad bar slots: the spells on the D-pad and the face buttons alone, and each stance or form
-bar once the character has been in it. The Profiles tab picks the one in use from a list, adds one
-(empty), renames or deletes them; with the talents option, the primary talents put one in use and the
-secondary another. `/ec profile <name>` too. Switching happens out of combat (in combat: once it
-ends); an action that can't be placed now is kept for later. They're the character's only; its
-bag counters and consumables wheel categories are shared by its profiles.
+game's gamepad bar slots: the spells on the D-pad and the face buttons alone, each stance or form
+bar once the character has been in it, and the action bars 4 and 5 while the addon shows them. The
+Profiles tab picks the one in use from a list, adds one (empty), renames or deletes them.
+`/ec profile <name>` too. Switching happens out of combat (in combat: once it ends); an action that
+can't be placed now is kept for later. They're the character's only; its bag counters and
+consumables wheel categories are shared by its profiles.
+
+**Dual specialization** (asked), by itself: the first time your talents change, your buttons, wheels
+and bars are copied into a new profile, *Secondary talents*, for you to change; the one you had is
+linked to your first talents and comes back with them, as it was. The chat tells it. Profiles › With
+the talents picks another profile for either, *None* (these talents change nothing) or a new copy at
+the next change; the option there turns it all off (left off where you had linked profiles yourself
+and turned it off). A profile picked by hand stays until the talents change. With 5 profiles already,
+none is created and the chat says so.
 
 At login, the bars as the game has them are the profile in use's (1.25.1): the game keeps them on its
 servers, the same on every computer, and a profile's slots are placed only when you switch to it. The

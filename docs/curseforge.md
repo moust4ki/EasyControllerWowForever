@@ -51,7 +51,7 @@ Every feature you don't need can be turned off to save even more resources.
 - **Action bars 4 and 5** in the gamepad UI (option): one or both, the quest tracker moved left of them if you want
 - **Triggers: press to switch** instead of holding them (option), the bar on shown as the game's active one, every press shown on the bar
 - **Stealth, forms and stances**: your buttons and paddles follow the stance bar
-- **Profiles**: each character its own buttons, wheels and bag counters, automatically, and up to 5 sets of them, picked by hand or by your talents
+- **Profiles**: each character its own buttons, wheels and bag counters, automatically, and up to 5 sets of them, picked by hand or by your talents (dual specialization: each its own, by itself)
 - **Chat keyboard** with smartphone-style word prediction, also in the game's fields (Auction House search...): daisywheel or split keyboard
 - **Quick phrases**: ready-made phrases sent in one press, on the channel you pick, all editable
 - **Red when out of range**: the whole spell, in the button's own shape, not just a dot
@@ -292,9 +292,11 @@ setup, without the spells it doesn't have. `/ec profile` shows what each charact
 
 A character can have up to 5 profiles (a druid's healing and feral, a warrior's tank and damage...):
 each holds its buttons, replaced buttons, wheels and the game's bar slots (the spells on the D-pad
-and the face buttons alone, and the stance and form bars once you've been in them). In the Profiles
-tab, pick the one in use from a list, add one (it starts empty), rename or delete them, or let the
-talents pick: primary talents one profile, secondary another. Also `/ec profile <name>`. Out of
+and the face buttons alone, the stance and form bars once you've been in them, and action bars 4 and 5
+while the addon shows them). In the Profiles tab, pick the one in use from a list, add one (it starts
+empty), rename or delete them. **Dual specialization** works by itself: the first time your talents
+change, your buttons, wheels and bars are copied into a new profile for them, and your first setup
+comes back as it was with your first talents. Also `/ec profile <name>`. Out of
 combat (in combat, once the fight ends). At login the bars as the game has them stay (the same on
 every computer); the addon's own settings are one per computer: copy
 `WTF/Account/<account>/SavedVariables/EasyController.lua` to play the same way on two of them.
