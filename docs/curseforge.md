@@ -38,9 +38,21 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.29.1
-- **Tabbed wheel: its tabs in order of use**, so that any wheel takes fewer presses. From left to right: Usable items, Consumables, Healing, Emotes, then the phrases. It opens on Healing, in the middle (with nothing to heal in your bags: on Consumables): LB goes to what you eat and use, RB to the emotes and the phrases. If you had ticked or moved tabs, your own order stays: Wheels › Tabbed wheel › *Original tabs* gives the new one. It now opens on Healing wherever you put that tab.
-- **Items you set down** (a sleeping bag, a campfire kit): picked in a wheel, they only showed the game's circle on the ground, and the wheel had to be opened and the item picked again to confirm. They are now set down at once, where the middle of the screen points. Other items of that kind (a battle standard, a camping item) ask once more the first time, then no longer. Quest items and those thrown at enemies keep the circle, so that you can aim.
+## What's new in 1.30.0
+**Dual specialization: each of your talents has its own buttons, by itself.** The first time your talents change, your buttons, wheels and bars are copied into a new profile for them: change it as you like. Back to your first talents, your first setup comes back as it was.
+
+- **Nothing to set up**: the chat tells you when the copy is made, and each talents' profile then comes back with them, at login too. In a fight, the change waits for its end. A spell the talents don't have yet leaves its slot empty, and comes back once you learn it.
+- **In your hands** (Profiles tab): pick another profile for either talents, *None* (they change nothing), or turn it all off. If you had linked profiles to your talents yourself, they stay as they are, and off if you had turned it off. A character has 5 profiles at most: with all 5 taken, none is made and the chat says so.
+- **Action bars 4 and 5** are kept by the profiles too while the addon shows them, and so are the groups of spells on your bars (the hunter's aspects).
+- **Macros in the wheels**: a macro now shows the cooldown of the spell or item it runs, and turns blue without the mana for it, grey when it can't be used, red when too far, as a spell does. Mini wheels, D-pad wheels and big ones.
+- **Every food and drink of the game** is now known by the consumables wheel (374 of them): battleground rations, juices, raw fish, feasts and all that Cooking makes. Some were missing, others were taken for potions. The wheel now goes up to 5 pages (it was 3).
+
+**Fixed:**
+
+- **Items you set down** (a sleeping bag, a campfire kit): since 1.29.1 the game could answer "Out of range". Once the item is picked, the game's circle shows on the ground: aim it with the camera, then **X** puts it there and **B** cancels, without opening the wheel again. Out of combat; in a fight, pick the item again in the wheel to put it down.
+- **Profiles linked to your talents**: 2 seconds after a change of talents, the bars of the new ones were written into the profile of the old ones.
+- **A slot emptied right after a change of profile** came back full the next time.
+- **Macros on the paddles**: one that uses an item now shows that item's cooldown.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
@@ -51,7 +63,8 @@ Every feature you don't need can be turned off to save even more resources.
 - **Action bars 4 and 5** in the gamepad UI (option): one or both, the quest tracker moved left of them if you want
 - **Triggers: press to switch** instead of holding them (option), the bar on shown as the game's active one, every press shown on the bar
 - **Stealth, forms and stances**: your buttons and paddles follow the stance bar
-- **Profiles**: each character its own buttons, wheels and bag counters, automatically, and up to 5 sets of them, picked by hand or by your talents (dual specialization: each its own, by itself)
+- **Profiles**: each character its own buttons, wheels and bag counters, automatically, and up to 5 sets of them, picked by hand or by your talents
+- **Dual specialization**: each of your talents has its own buttons, wheels and bars, by itself; the first change starts from a copy of yours
 - **Chat keyboard** with smartphone-style word prediction, also in the game's fields (Auction House search...): daisywheel or split keyboard
 - **Quick phrases**: ready-made phrases sent in one press, on the channel you pick, all editable
 - **Red when out of range**: the whole spell, in the button's own shape, not just a dot
@@ -59,10 +72,10 @@ Every feature you don't need can be turned off to save even more resources.
 - **No error spam** (options): the red "Not enough energy" messages hidden, their voice silenced, or both, the useful ones kept
 - **Highest ranks in one press**: a button in the spellbook puts every lower rank you placed at the highest rank you know, bars, buttons and wheels of all your profiles
 - **Healer/Buff mode**: one button, a heal or a buff on anyone in your party, picked with the right stick like the hunter's aspects, your target kept, each member's health as a ring around their portrait and in %
-- **Your own wheels** of spells, items and macros, big or as **mini wheels** on their button (like the hunter's aspects), aimed with the right stick or **4 in a cross on the D-pad**
+- **Your own wheels** of spells, items and macros, big or as **mini wheels** on their button (like the hunter's aspects), aimed with the right stick or **4 in a cross on the D-pad**, cooldowns shown, your macros' too
 - **Every wheel on a single button**: LB / RB go from one to the next, like the game's main menu: healing, consumables, usable items, emotes, phrases ready to send in five languages, and your own wheels
 - **Two looks for the wheels**, in the style of the game's radial menu: Crown or Ring
-- **Consumables wheel**, usable in combat, with the health or mana each item gives back under its icon
+- **Consumables wheel**, usable in combat, every food and drink of the game known, with the health or mana each item gives back under its icon
 - **Usable items wheel**: every item of your bags you can use (sleeping bag, battle standard, quest items to use somewhere...), the consumables aside, on or off
 - **Hold to show** a wheel, let go to use (option), aimed with the left or the right stick
 - **Let go of the stick to use** (option): push the right stick toward an item and let it go, no A needed
