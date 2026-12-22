@@ -648,9 +648,10 @@ Items you wear (a trinket in the bags) are left out: used from the bags, they wo
 items first, then by name** (accents aside), one of each, 8 a page (LB / RB for more). Its own key: the
 Gamepad tab's Macros list (*Usable items wheel*), or *Escape > Key Bindings > AddOns*. It opens, aims
 and uses like the consumables wheel, in combat too (what is in it is updated out of combat).
-**An item to set down** (a sleeping bag, a campfire kit) is placed at once, where the middle of the screen
-points, without the game's circle to confirm by using it again; any other one that asks for a place is
-noted the first time, then placed at once too. Quest items and those thrown at enemies keep the circle.
+**An item to set down** (a sleeping bag, a campfire kit, a standard, a quest item to use somewhere): once
+it is picked, the game's circle shows on the ground. Aim it with the camera, then **X** puts it there
+(the item used again, as the game asks) and **B** cancels, without opening the wheel a second time. Out
+of combat only: in a fight, pick it again in the wheel to put it down.
 **Wheels › Usable items** lists what it holds now, each ticked when shown: untick one to hide it from
 the wheel (it stays in your bags), tick it to show it again. The hearthstone is hidden by default.
 *Use the wheel* at the top turns the wheel itself off (its key then does nothing).

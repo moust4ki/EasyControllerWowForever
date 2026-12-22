@@ -606,6 +606,7 @@ CK.LOCALES.itIT = {
     WHEEL_CAT_ELIXIR = "Elisir, tonici e altre pozioni",
     WHEEL_CAT_SCROLL = "Pergamene",
     WHEEL_USE = "Usa",
+    WHEEL_PLACE = "Posiziona",
     PARTY_ACTION = "%s (gruppo/cure)",
     PARTY_CAST = "Punta, rilascia: lancia",
     PARTY_HINT = "Spingi lo stick destro verso un membro, poi rilascialo",

@@ -606,6 +606,7 @@ CK.LOCALES.esES = {
     WHEEL_CAT_ELIXIR = "Elixires, frascos y otras pociones",
     WHEEL_CAT_SCROLL = "Pergaminos",
     WHEEL_USE = "Usar",
+    WHEEL_PLACE = "Colocar",
     PARTY_ACTION = "%s (grupo/sanador)",
     PARTY_CAST = "Apuntar, soltar: lanzar",
     PARTY_HINT = "Empuja el stick derecho hacia un miembro y suéltalo",

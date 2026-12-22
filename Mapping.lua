@@ -1849,8 +1849,12 @@ end
 function M:Repair()
     if self.pending then return self:Apply() end
     self:Yield()
+    -- (X and B while a circle on the ground waits: the wheel's)
+    local W = CK.ConsumableWheel
+    local placing = function(combo) return W and W.PlaceHolds and W:PlaceHolds(combo) end
     for combo, want in pairs(self.bound) do
-        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) and not self:PaddleLayerHolds(combo) then
+        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) and not self:PaddleLayerHolds(combo)
+            and not placing(combo) then
             return self:Apply()
         end
     end
@@ -1860,7 +1864,7 @@ function M:Repair()
     local stack = manager and manager.bindingSetStack
     if stack and #stack > 0 then return end
     for combo, want in pairs(self.taken) do
-        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) then
+        if GetBindingAction(combo, true) ~= want and not (CK.Toggle and CK.Toggle:Holds(combo)) and not placing(combo) then
             return self:Apply()
         end
     end
@@ -1957,6 +1961,8 @@ function M:Apply()
     self:UpdateMarks()
     -- The stick's direction keys, while a party spell is on a button
     if CK.ConsumableWheel and CK.ConsumableWheel.SyncStickKeys then CK.ConsumableWheel:SyncStickKeys() end
+    -- X and B while a circle on the ground waits: over ours
+    if CK.ConsumableWheel and CK.ConsumableWheel.KeepPlace then CK.ConsumableWheel:KeepPlace() end
     -- The keys another addon holds: left to it
     self:Yield()
     self.applying = false

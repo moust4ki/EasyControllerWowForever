@@ -615,6 +615,7 @@ CK.L = {
     WHEEL_CAT_ELIXIR = "Elixirs, flasks and other potions",
     WHEEL_CAT_SCROLL = "Scrolls",
     WHEEL_USE = "Use",
+    WHEEL_PLACE = "Place",
     PARTY_ACTION = "%s (party/healer)",
     PARTY_CAST = "Aim, let go: cast",
     PARTY_HINT = "Push the right stick toward a member, then let it go",
