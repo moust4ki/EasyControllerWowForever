@@ -375,12 +375,20 @@ configuration you had before profiles (1.9), if any: nothing is lost on an updat
 the look, the keyboard and the vibrations are the same for all.
 
 A character can have up to 5 profiles (1.14), each with its buttons, replaced buttons, wheels and the
-game's gamepad bar slots: the spells on the D-pad and the face buttons alone, and each stance or form
-bar once the character has been in it. The Profiles tab picks the one in use from a list, adds one
-(empty), renames or deletes them; with the talents option, the primary talents put one in use and the
-secondary another. `/ec profile <name>` too. Switching happens out of combat (in combat: once it
-ends); an action that can't be placed now is kept for later. They're the character's only; its
-bag counters and consumables wheel categories are shared by its profiles.
+game's gamepad bar slots: the spells on the D-pad and the face buttons alone, each stance or form
+bar once the character has been in it, and the action bars 4 and 5 while the addon shows them. The
+Profiles tab picks the one in use from a list, adds one (empty), renames or deletes them.
+`/ec profile <name>` too. Switching happens out of combat (in combat: once it ends); an action that
+can't be placed now is kept for later. They're the character's only; its bag counters and
+consumables wheel categories are shared by its profiles.
+
+**Dual specialization** (asked), by itself: the first time your talents change, your buttons, wheels
+and bars are copied into a new profile, *Secondary talents*, for you to change; the one you had is
+linked to your first talents and comes back with them, as it was. The chat tells it. Profiles › With
+the talents picks another profile for either, *None* (these talents change nothing) or a new copy at
+the next change; the option there turns it all off (left off where you had linked profiles yourself
+and turned it off). A profile picked by hand stays until the talents change. With 5 profiles already,
+none is created and the chat says so.
 
 At login, the bars as the game has them are the profile in use's (1.25.1): the game keeps them on its
 servers, the same on every computer, and a profile's slots are placed only when you switch to it. The
@@ -608,8 +616,11 @@ first tab that holds something); an empty one is skipped.
 A key of its own opens a wheel of consumables from your bags (in the tabbed wheel, unless you turn that
 off), drawn in the style of the game's own radial menu and cut in as many sections as the page holds
 (two items: two halves; five: five sections), each one's name under its icon with the health or the mana
-it gives back; up to 8 per page, **LB / RB** turn the pages (up to 3). Food, drink, healing and mana potions, healthstone, mana gem, bandages (used on yourself), buff food,
-elixirs and flasks, scrolls. The best of each kind comes first (by the level it asks for, then its item level;
+it gives back; up to 8 per page, **LB / RB** turn the pages (up to 5). Food, drink, healing and mana potions, healthstone, mana gem, bandages (used on yourself), buff food,
+elixirs and flasks, scrolls. Every food and drink of the game is known by its ID (374, read from the
+game's data, build 1.60.1.71542: what is eaten or drunk seated, the battleground rations, the juices,
+raw sagefish, the feasts and all that Cooking makes), before the item's data has loaded; any other item
+by its data. The best of each kind comes first (by the level it asks for, then its item level;
 bandages by how much they heal), then the other variants you carry (an option); each
 kind can be left out (Wheels › Consumables).
 
@@ -648,9 +659,10 @@ Items you wear (a trinket in the bags) are left out: used from the bags, they wo
 items first, then by name** (accents aside), one of each, 8 a page (LB / RB for more). Its own key: the
 Gamepad tab's Macros list (*Usable items wheel*), or *Escape > Key Bindings > AddOns*. It opens, aims
 and uses like the consumables wheel, in combat too (what is in it is updated out of combat).
-**An item to set down** (a sleeping bag, a campfire kit) is placed at once, where the middle of the screen
-points, without the game's circle to confirm by using it again; any other one that asks for a place is
-noted the first time, then placed at once too. Quest items and those thrown at enemies keep the circle.
+**An item to set down** (a sleeping bag, a campfire kit, a standard, a quest item to use somewhere): once
+it is picked, the game's circle shows on the ground. Aim it with the camera, then **X** puts it there
+(the item used again, as the game asks) and **B** cancels, without opening the wheel a second time. Out
+of combat only: in a fight, pick it again in the wheel to put it down.
 **Wheels › Usable items** lists what it holds now, each ticked when shown: untick one to hide it from
 the wheel (it stays in your bags), tick it to show it again. The hearthstone is hidden by default.
 *Use the wheel* at the top turns the wheel itself off (its key then does nothing).
@@ -676,7 +688,8 @@ holds changes out of combat only.
   are greyed there (the game forbids them in combat). Its content is updated out of combat only (a
   rule of the game).
 - A spell that **lacks mana is blue**, as on the game's bars; one the game refuses for another reason
-  is greyed; one too far for your target is red. Every wheel, again while it is open.
+  is greyed; one too far for your target is red. Every wheel, again while it is open. A **macro**
+  shows the spell or item it runs now, as on the game's bars: its cooldown, blue, grey or red (asked).
 - Moving from slot to slot can vibrate (Comfort › Vibrations).
 - **Three types** (asked; the editor's **Type** button opens a chooser over the wheel, each type
   with its picture and what it does; **New wheel** asks it first, B cancelling the new wheel, then

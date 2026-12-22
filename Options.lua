@@ -239,13 +239,15 @@ end
 -- of buttons, replaced buttons and wheels; the one in use picked in a
 -- list, by hand or with the talents (primary, secondary)
 ---------------------------------------------------------------------------
--- The list of the character's profiles; withNone: "none" first
-local function pickProfile(page, title, current, onChoose, withNone)
+-- The list of the character's profiles; withNone: "none" first (and, for
+-- talents not in use, withCopy: a copy made at the next change to them)
+local function pickProfile(page, title, current, onChoose, withNone, withCopy)
     local Pr = CK.Profiles
     page:OpenPicker({
         kicker = L.SEC_PROFILES, title = title, rows = 8, current = current,
         lists = { { label = L.SEC_PROFILES, entries = function()
             local entries = {}
+            if withCopy then entries[#entries + 1] = { action = "copy", name = L.PROFILE_SPEC_COPY } end
             if withNone then entries[#entries + 1] = { action = 0, name = L.PROFILE_NO_SET } end
             for _, set in ipairs(Pr:Sets()) do
                 local tags = {}
@@ -313,11 +315,15 @@ local function talentRows(b, page)
         local label = L["LBL_PROFILE_" .. key]
         b.value({ id = "pr_spec" .. group, label = label, indent = true, disabled = not Pr:Auto(),
             verb = L.V_CHANGE, tip = L.TIP_PROFILE_SPEC,
-            text = function() return Pr:SetName(Pr:SpecSet(group)) or L.PROFILE_NO_SET end,
+            text = function()
+                local plan, id = Pr:SpecPlan(group)
+                return plan == "set" and Pr:SetName(id) or plan == "copy" and L.PROFILE_SPEC_COPY or L.PROFILE_NO_SET
+            end,
             onA = function()
-                pick(label, Pr:SpecSet(group) or 0, function(id)
-                    Pr:SetSpecSet(group, id ~= 0 and id or nil)
-                end, true)
+                local plan, id = Pr:SpecPlan(group)
+                pick(label, id or (plan == "copy" and "copy") or 0, function(choice)
+                    Pr:SetSpecSet(group, choice ~= 0 and choice or nil)
+                end, true, group ~= Pr:SpecGroup())
             end })
     end
 end

@@ -520,7 +520,10 @@ end
 function P.MacroTarget(name)
     local spell = GetMacroSpell and GetMacroSpell(name)
     if spell then return "spell", tostring(spell) end
-    local _, link = GetMacroItem and GetMacroItem(name)
+    -- (its link, the second value: "GetMacroItem and GetMacroItem(name)"
+    -- kept the first alone, the name, and no macro's item was ever found)
+    local link
+    if GetMacroItem then link = select(2, GetMacroItem(name)) end
     local id = type(link) == "string" and link:match("item:(%d+)")
     if id then return "item", id end
     -- A line "/use 13": the item worn in that slot

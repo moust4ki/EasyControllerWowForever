@@ -5,7 +5,7 @@ local L = CK.L
 -- bindings) opens a wheel of consumables from the bags, drawn by one of our
 -- two looks (WheelLooks.lua): as many sections as the page holds items (2
 -- items: two halves, 5: five sections), up to 8 a page, LB / RB turn the
--- pages (up to 3). Food, drink,
+-- pages (up to 5). Food, drink,
 -- health and mana potions, healthstone, mana gem, bandages, buff food,
 -- elixirs and flasks, scrolls. Its key opens it, the left stick chooses (the
 -- choice stays when it goes back to the middle; the right stick is the
@@ -50,7 +50,7 @@ local L = CK.L
 local W = {}
 CK.ConsumableWheel = W
 
-local SEGMENTS, PAGES = 8, 3
+local SEGMENTS, PAGES = 8, 5
 W.MY_MAX = 8
 local MAX = SEGMENTS * PAGES
 local AIM = 0.5     -- the stick aims past half its course
@@ -349,8 +349,62 @@ end
 -- They go to the usable items' wheel
 local CAMP_FIRST, CAMP_LAST = 279938, 279990
 
+-- Every food and drink of the game, read from its own data (build
+-- 1.60.1.71542, wago.tools: ItemEffect, SpellEffect, SkillLineAbility): what
+-- is eaten or drunk seated (auras 84 and 85), the "Nutritious" ones, all
+-- that Cooking makes (feasts too, set down with X). Their kind, before the
+-- item's data has loaded and whatever its text says. Asked: rations, juices
+-- and spring water went to the mana potions (the healing tab), raw sagefish
+-- and the feasts nowhere. Any other item: by its data, as before
+local MEALS = {}
+for kind, list in pairs({
+    food = {
+        117, 414, 422, 761, 961, 1113, 1114, 1119, 1321, 1326, 1487, 1707,
+        2070, 2287, 2679, 3448, 3770, 3771, 3927, 4418, 4536, 4537, 4538, 4539,
+        4540, 4541, 4542, 4544, 4599, 4601, 4602, 4603, 4604, 4605, 4606, 4607,
+        4608, 4656, 5057, 5066, 5349, 5473, 5478, 5845, 6289, 6291, 6299, 6303,
+        6308, 6317, 6361, 6362, 6458, 6657, 6807, 7097, 7228, 7676, 8075, 8076,
+        8365, 8543, 8683, 8932, 8948, 8950, 8952, 8953, 8959, 9681, 11109, 11415,
+        11444, 11950, 12217, 12238, 12763, 13546, 13724, 13754, 13755, 13756, 13758, 13759,
+        13760, 13810, 13888, 13889, 13893, 16166, 16167, 16168, 16169, 16170, 16171, 17119,
+        17344, 17406, 17407, 17408, 18255, 18632, 18633, 18635, 19060, 19061, 19062, 19063,
+        19223, 19224, 19225, 19301, 19304, 19305, 19306, 19696, 19994, 19995, 19996, 20031,
+        20062, 20063, 20064, 20222, 20223, 20224, 20225, 20226, 20227, 20388, 20389, 20390,
+        21030, 21031, 21033, 21071, 21153, 21215, 21235, 21236, 21238, 21240, 21537, 21552,
+        22324, 22895, 23160, 23172, 23175, 23176, 221444, 232436, 232438, 238504, 238505, 238506,
+        240945, 248613, 249791, 249792, 249793, 249794, 249795, 249796, 249804, 251525, 251917, 252022,
+        252023, 252026, 252028, 252029, 252030, 252032, 260623, 260624, 260625, 260627, 260628, 262433,
+        267474, 272053, 272054, 272055, 275893, 278117, 278118, 278119, 278120, 278121, 278122, 278265,
+        278569, 282018, 287963,
+    },
+    drink = {
+        159, 1179, 1205, 1267, 1268, 1401, 1645, 1708, 2071, 2136, 2288, 3772,
+        3773, 4696, 4791, 5350, 8077, 8078, 8079, 8766, 9451, 13813, 17404, 17405,
+        18300, 19299, 19300, 19318, 19997, 21241, 23161, 227813, 231778, 247828, 249812, 249813,
+        249814, 249815, 249816, 252027, 252031, 273137, 285359, 286541, 287964,
+    },
+    buffFood = {
+        724, 733, 787, 1017, 1082, 2680, 2681, 2682, 2683, 2684, 2685, 2687,
+        2888, 3220, 3662, 3663, 3664, 3665, 3666, 3726, 3727, 3728, 3729, 4457,
+        4592, 4593, 4594, 5095, 5472, 5474, 5476, 5477, 5479, 5480, 5525, 5526,
+        5527, 6038, 6290, 6316, 6887, 6888, 6890, 7806, 7807, 7808, 8364, 8957,
+        10841, 11584, 12209, 12210, 12211, 12212, 12213, 12214, 12215, 12216, 12218, 12224,
+        13851, 13927, 13928, 13929, 13930, 13931, 13932, 13933, 13934, 13935, 16766, 16971,
+        17197, 17198, 17199, 17222, 18045, 18254, 20074, 20452, 20516, 21023, 21072, 21217,
+        21254, 206177, 238637, 238638, 238639, 238641, 238642, 246916, 249865, 249866, 249867, 249868,
+        249869, 249870, 249871, 249872, 249873, 249874, 249875, 249876, 250065, 250066, 250067, 250068,
+        250069, 250070, 250071, 250072, 250073, 250074, 250075, 250076, 250077, 250078, 250079, 250080,
+        250081, 252683, 263509, 263512, 267341, 268912, 268913, 274971, 274976, 277313, 279957, 286152,
+        287973, 287974,
+    },
+}) do
+    for _, id in ipairs(list) do MEALS[id] = kind end
+end
+W.MEALS = MEALS
+
 -- The kind of an item, or nil (not for the wheel)
 function W.Category(id)
+    if MEALS[id] then return MEALS[id] end
     if type(id) == "number" and id >= CAMP_FIRST and id <= CAMP_LAST then return nil end
     if HEALTHSTONES[id] then return "healthstone" end
     if MANA_GEMS[id] then return "manaGem" end
@@ -482,42 +536,101 @@ function W:SetUsableHidden(id, hide)
 end
 
 ---------------------------------------------------------------------------
--- The items one sets down (a sleeping bag, a campfire kit, a standard): the
--- game first shows a circle on the ground, and using the item again puts it
--- there. From a wheel, that meant opening it and picking the item a second
--- time (reported). Those go as a macro with the item twice: the circle, then
--- its place at once, where the screen is aimed ("cursor"). Should the second
--- line be refused (too far, the sky), the circle stays, as before.
--- Known: these two; any other is noted the first time it asks for a place.
--- Not a quest's item, nor one thrown at enemies: their place is aimed
+-- What one sets down (a sleeping bag, a campfire kit, a standard, a quest's
+-- item, a spell such as Flare): used from a wheel, the game shows a circle
+-- on the ground, and using it again puts it there. That meant opening the
+-- wheel and picking it a second time (reported); placed at once where the
+-- mouse cursor stood, it went anywhere ("out of range", reported). While the
+-- circle is up, X uses it again: the circle aimed with the camera, then X.
+-- B cancels it. Out of a fight only (no key can change in one): there, picked
+-- again in the wheel, as before
 ---------------------------------------------------------------------------
-local SET_DOWN = { [211527] = true, [279981] = true }
+local PLACE_KEY, CANCEL_KEY = "PAD3", "PAD2"
+local place = {}
 
-function W.SetDown(id)
-    local noted = settings().placed
-    return SET_DOWN[id] or (noted and noted[id]) or false
+function W:PlaceArmed() return place.armed or false end
+
+-- A key of the pad ours for the circle's time: the mapping leaves it alone
+function W:PlaceHolds(combo)
+    return place.armed and (combo == PLACE_KEY or combo == CANCEL_KEY) or false
 end
 
-local function setDownText(id)
-    return format("/use item:%d\n/use [@cursor] item:%d", id, id)
+-- Ours over the others' (the latest set wins): when armed, and after the
+-- mapping set its own again
+function W:KeepPlace()
+    if not place.armed or InCombatLockdown() then return end
+    SetOverrideBindingClick(place.owner, true, PLACE_KEY, place.button:GetName())
+    SetOverrideBindingClick(place.owner, true, CANCEL_KEY, place.cancel:GetName())
 end
 
--- Just used from a wheel: noted if the game now asks for a place on the
--- ground (not for an item or someone to use it on)
-function W:NoteSetDown(slot)
-    if self.wasTargeting or not (SpellIsTargeting and SpellIsTargeting()) then return end
+-- The circle gone (put down, cancelled, refused): X and B are the game's again
+function W:DisarmPlace()
+    if not place.armed or InCombatLockdown() then return end
+    place.armed = nil
+    ClearOverrideBindings(place.owner)
+    place.watch:Hide()
+    place.hint:Hide()
+end
+
+local function placeFrames()
+    if place.owner then return end
+    place.owner = CK.NewFrame("Frame")
+    -- X: what the slot did, once more
+    local b = CK.NewFrame("Button", "ControllerKeyboardPlaceConfirm", UIParent, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:Hide()
+    place.button = b
+    -- B: the game's own command
+    local c = CK.NewFrame("Button", "ControllerKeyboardPlaceCancel", UIParent, "SecureActionButtonTemplate")
+    c:RegisterForClicks("AnyUp")
+    c:SetAttribute("useOnKeyDown", false)
+    c:SetAttribute("type", "macro")
+    c:SetAttribute("macrotext", "/stopspelltarget")
+    c:Hide()
+    place.cancel = c
+    -- What X and B do, under the middle of the screen
+    local hint = CK.NewFrame("Frame", nil, UIParent)
+    hint:SetSize(300, 24)
+    hint:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
+    hint:SetFrameStrata("HIGH")
+    hint.text = hint:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hint.text:SetPoint("CENTER")
+    hint:Hide()
+    place.hint = hint
+    -- Watched while armed: the circle gone, or a fight about to start
+    local watch = CK.NewFrame("Frame")
+    watch:Hide()
+    watch:SetScript("OnUpdate", function()
+        if not (SpellIsTargeting and SpellIsTargeting()) then W:DisarmPlace() end
+    end)
+    watch:RegisterEvent("PLAYER_REGEN_DISABLED")
+    watch:SetScript("OnEvent", function() W:DisarmPlace() end)
+    place.watch = watch
+end
+
+-- Just used from a wheel's slot `b`: armed if the game now shows a circle on
+-- the ground (not a wait for an item or someone to use it on). A circle
+-- already there before it: another spell's, left alone (unless ours: the
+-- latest used then)
+function W:ArmPlace(b)
+    if InCombatLockdown() or (self.wasTargeting and not place.armed) then return end
+    if not (SpellIsTargeting and SpellIsTargeting()) then return end
     if (SpellCanTargetItem and SpellCanTargetItem()) or (SpellCanTargetItemID and SpellCanTargetItemID())
         or (SpellCanTargetUnit and SpellCanTargetUnit("player")) then return end
-    local entry = self:PageItems()[slot]
-    if not (entry and entry.kind == "item" and entry.id) or W.SetDown(entry.id) then return end
-    local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(entry.id)
-    if entry.cat == "quest" or classID == QUEST_CLASS then return end
-    if C_Item.IsHarmfulItem and C_Item.IsHarmfulItem(entry.id) then return end
-    local s = settings()
-    s.placed = s.placed or {}
-    s.placed[entry.id] = true
-    -- (in a fight: once it is over)
-    C_Timer.After(0, function() W:Fill() end)
+    local kind = b:GetAttribute("type")
+    if kind ~= "item" and kind ~= "spell" and kind ~= "macro" then return end
+    placeFrames()
+    local c = place.button
+    for _, key in ipairs({ "type", "item", "spell", "macro", "macrotext", "unit" }) do
+        c:SetAttribute(key, b:GetAttribute(key))
+    end
+    place.armed = true
+    self:KeepPlace()
+    place.hint.text:SetText(CK:GlyphMarkup("X", 18) .. " " .. L.WHEEL_PLACE .. "      "
+        .. CK:GlyphMarkup("B", 18) .. " " .. (CANCEL or "Cancel"))
+    place.hint:Show()
+    place.watch:Show()
 end
 
 ---------------------------------------------------------------------------
@@ -1388,7 +1501,7 @@ function W:Build()
             W:Log("use " .. i .. (spell and (" " .. tostring(spell)) or "") .. (unit and (" on " .. unit) or "") .. cd)
             W.castAt = GetTime()
             W:NoteMeal(i)
-            W:NoteSetDown(i)
+            W:ArmPlace(b)
         end)
         b:Hide()
         SecureHandlerSetFrameRef(wheel, "slot" .. i, b)
@@ -1790,10 +1903,8 @@ local function store(wheel, wid, pages, unitOf)
         for i = 1, SEGMENTS do
             local e = list[i]
             local key = "ck-" .. wid .. "-" .. page .. "-" .. i
-            -- (an item to set down: the macro that does it in one go)
-            local down = e and e.kind == "item" and W.SetDown(e.id)
-            put(wheel, key .. "-t", down and "cmd" or e and e.kind or nil)
-            put(wheel, key, e and (down and setDownText(e.id) or e.kind == "item" and ("item:" .. e.id)
+            put(wheel, key .. "-t", e and e.kind or nil)
+            put(wheel, key, e and (e.kind == "item" and ("item:" .. e.id)
                 or e.kind == "spell" and CK.Mapping.SpellCast(e.id) or isText(e.kind) and e.text or e.name) or nil)
             put(wheel, key .. "-u", e and unitOf and unitOf(e) or nil)
             local x, y, w, h
@@ -2226,6 +2337,18 @@ function W.EntryIcon(e)
     return icon
 end
 
+-- What a slot shows the state of: a macro, the spell or item it runs now,
+-- as the game resolves it for its own bars (the paddles' P.MacroTarget;
+-- asked: a mini wheel's Volley macro showed no cooldown once used), else
+-- the slot itself
+local function shownEntry(e)
+    if e.kind ~= "macro" then return e end
+    local ok, kind, id = pcall(CK.Paddles.MacroTarget, e.name)
+    id = ok and tonumber(id)
+    if id and (kind == "spell" or kind == "item") then return { kind = kind, id = id } end
+    return e
+end
+
 local function entryCooldown(e)
     if e.kind == "item" then return C_Container.GetItemCooldown(e.id) end
     if e.kind == "spell" then
@@ -2270,6 +2393,7 @@ end
 -- secret (in combat): the game's duration object instead (seen in the
 -- taint log: the comparison refused at every paint, no cooldown drawn)
 local function paintCooldown(cd, e)
+    e = shownEntry(e)
     local ok, secret = pcall(function()
         local start, duration = entryCooldown(e)
         if hidden(start) or hidden(duration) then return true end
@@ -2290,6 +2414,7 @@ end
 -- not in the bags (or food in combat), a spell the game says can't be cast
 -- now
 local function entryState(e, combat)
+    e = shownEntry(e)
     if e.kind == "item" then
         local count = C_Item.GetItemCount and C_Item.GetItemCount(e.id) or 0
         return (count == 0 or (combat and OUT_OF_COMBAT[e.cat])) and "off" or nil
@@ -2910,9 +3035,10 @@ function W:RangeMini(now)
         local item = list[i]
         if item and s:IsShown() then
             local far = false
-            if item.kind == "spell" and UnitExists("target") then
+            local what = shownEntry(item)
+            if what.kind == "spell" and UnitExists("target") then
                 local ok, inRange = pcall(function()
-                    return C_Spell and C_Spell.IsSpellInRange and C_Spell.IsSpellInRange(item.id, "target")
+                    return C_Spell and C_Spell.IsSpellInRange and C_Spell.IsSpellInRange(what.id, "target")
                 end)
                 far = ok and inRange == false
             end
