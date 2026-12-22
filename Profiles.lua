@@ -26,6 +26,11 @@ local _, CK = ...
 -- new one starts empty. Switched by hand (the Profiles tab, /ec profile
 -- <name>) or with the talents (primary / secondary, an option), out of
 -- combat only (in combat: once it ends).
+--
+-- With the talents, by itself (asked: dual spec): the first time they
+-- change, the profile in use is copied into a new one for the new talents,
+-- and linked to the old ones; after that each talents' profile comes back
+-- with them (see SettleTalents).
 local Pr = {}
 CK.Profiles = Pr
 Pr.MAX_SETS = 5
@@ -266,7 +271,16 @@ function Pr:InitSets(p)
     for group, id in pairs(p.specSets) do
         if not seen[id] then p.specSets[group] = nil end
     end
+    -- The talents the player gave no profile on purpose ("None")
+    if type(p.specNone) ~= "table" then p.specNone = {} end
+    -- The option, on by itself (asked, 2026-12-22): off in a file from
+    -- before, it stays off only where the player had linked a profile
+    if p.autoKnown ~= true then
+        p.auto = p.auto == true or next(p.specSets) == nil
+        p.autoKnown = true
+    end
     p.auto = p.auto == true
+    if type(p.specGroup) ~= "number" then p.specGroup = nil end
 end
 
 -- The talents in use: 1 (primary), 2 (secondary), nil when not known
@@ -367,14 +381,9 @@ function Pr:Init()
     p.realm = shown or (type(p.realm) == "string" and p.realm) or ""
     p.guid = guid or p.guid
     p.class = select(2, UnitClass("player"))
+    -- (the talents changed since: their profile once the world is loaded,
+    -- the talents sure then: Slots:Login)
     self:InitSets(p)
-    -- With the talents (option): the one of the talents in use
-    local want = p.auto and p.specSets[self:SpecGroup() or 0]
-    if want and want ~= p.active then
-        swap(p, want)
-        -- (its slots placed once the world is loaded: Slots:Login)
-        self.switchedAtLogin = true
-    end
     self:Activate()
     -- The modules start after: they read the settings as they are then
     self:DropForeignSpells(false)
@@ -469,15 +478,19 @@ end
 -- the slots as they change; another put in use: its actions placed again, out
 -- of combat. An action that can't be placed now (a spell of other talents, a
 -- macro deleted) empties its slot and is kept for later, never lost.
--- A slot: false (empty) or { t = "spell" | "item" | "macro" | "other", ... }
+-- A slot: false (empty) or { t = "spell" | "item" | "macro" | "flyout" |
+-- "other", ... }
 ---------------------------------------------------------------------------
 local Slots = {}
 Pr.Slots = Slots
-Slots.PAGES, Slots.PAGE_SLOTS, Slots.STANCE_SLOTS = 3, 32, 8
+Slots.PAGES, Slots.PAGE_SLOTS, Slots.STANCE_SLOTS, Slots.SIDE_SLOTS = 3, 32, 8, 12
 
--- The slots a profile keeps (known once the game's gamepad bars are)
+-- The slots a profile keeps (known once the game's gamepad bars are); the
+-- game's action bars 4 and 5 too where the addon shows them (SideBars.lua)
 function Slots:List()
-    if self.cache then return self.cache end
+    local SB = CK.SideBars
+    local sides = SB and SB.Chosen and SB.Slot and SB.Chosen() or 0
+    if self.cache and self.cacheSides == sides then return self.cache end
     local list, seen = {}, {}
     local function add(slot)
         if type(slot) == "number" and slot > 0 and not seen[slot] then
@@ -506,9 +519,22 @@ function Slots:List()
             for i = 0, Slots.STANCE_SLOTS - 1 do add(base + i) end
         end
     end
+    for index = 1, sides do
+        for i = 1, Slots.SIDE_SLOTS do add(SB.Slot(index, i)) end
+    end
     table.sort(list)
-    if get then self.cache = list end
+    if get then self.cache, self.cacheSides = list, sides end
     return list
+end
+
+-- The action bars 4 and 5 shown or not: every profile starts from what they
+-- hold now; the one in use has them as they are (not followed while hidden)
+function Slots:Relist()
+    self.cache = nil
+    local p = Pr:Profile()
+    if not (self.started and p and p.data and p.sets) then return end
+    self:Seed(p)
+    if not Pr.following then self:Snapshot(p.data.slots) end
 end
 
 -- What a slot holds. A macro by its name, the slot's own text: the number
@@ -518,7 +544,8 @@ end
 function Slots.Content(slot)
     local kind, id = GetActionInfo(slot)
     if not kind then return false end
-    if kind == "spell" or kind == "item" then return { t = kind, id = id } end
+    -- (a flyout: a group of spells, the hunter's aspects)
+    if kind == "spell" or kind == "item" or kind == "flyout" then return { t = kind, id = id } end
     if kind == "macro" then
         local name
         if GetActionText then name = GetActionText(slot) else name = GetMacroInfo(id) end
@@ -538,6 +565,27 @@ local function kept(slot)
     return CK.Mapping and CK.Mapping.SlotKept and CK.Mapping:SlotKept(slot) ~= nil
 end
 
+-- A group of spells (flyout) on the cursor, from the spell book
+local function pickupFlyout(id)
+    local SB = C_SpellBook
+    local kind = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Flyout
+    if not (kind and SB and SB.PickupSpellBookItem and SB.GetNumSpellBookSkillLines and SB.GetSpellBookSkillLineInfo
+        and SB.GetSpellBookItemInfo) then return end
+    local bank = Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+    for line = 1, SB.GetNumSpellBookSkillLines() or 0 do
+        local info = SB.GetSpellBookSkillLineInfo(line)
+        if info and info.itemIndexOffset and info.numSpellBookItems then
+            for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                local item = SB.GetSpellBookItemInfo(i, bank)
+                if item and item.itemType == kind and item.actionID == id then
+                    pcall(SB.PickupSpellBookItem, i, bank)
+                    return
+                end
+            end
+        end
+    end
+end
+
 -- An action put in a slot; false: not placeable now (the slot emptied)
 local function place(slot, want)
     ClearCursor()
@@ -552,6 +600,8 @@ local function place(slot, want)
     elseif want.t == "item" then
         local pickup = C_Item and C_Item.PickupItem or PickupItem
         pcall(pickup, want.id)
+    elseif want.t == "flyout" then
+        pickupFlyout(want.id)
     elseif want.t == "macro" and GetMacroIndexByName and (GetMacroIndexByName(want.name) or 0) > 0 then
         PickupMacro(want.name)
     end
@@ -565,14 +615,36 @@ local function place(slot, want)
     return true
 end
 
--- What the slots hold now, into a profile's record (an action kept for
--- later stays while its slot is empty)
-function Slots:Snapshot(record)
-    for _, slot in ipairs(self:List()) do
-        local now = Slots.Content(slot)
-        local had = record[slot]
-        if now or not (type(had) == "table" and had.pending) then record[slot] = now end
+-- What a slot holds now, into a profile's record (an action kept for later
+-- stays while its slot is empty). What it had is noted for a moment: the
+-- game may change its bars for other talents before it tells they changed
+-- (Forget takes those changes back)
+Slots.NOTED = 2
+local noted = {}
+local function write(record, slot, now)
+    local had = record[slot]
+    if not now and type(had) == "table" and had.pending then return end
+    if had == nil or not same(had, now) then
+        local t = GetTime()
+        while noted[1] and t - noted[1].at > Slots.NOTED do table.remove(noted, 1) end
+        noted[#noted + 1] = { record = record, slot = slot, had = had, at = t }
     end
+    record[slot] = now
+end
+
+-- The last changes taken back, the latest first
+function Slots:Forget()
+    local t = GetTime()
+    for i = #noted, 1, -1 do
+        local n = noted[i]
+        if t - n.at <= Slots.NOTED and n.had ~= nil then n.record[n.slot] = n.had end
+        noted[i] = nil
+    end
+end
+
+-- What the slots hold now, into a profile's record
+function Slots:Snapshot(record)
+    for _, slot in ipairs(self:List()) do write(record, slot, Slots.Content(slot)) end
 end
 
 -- Its actions kept for later (not placeable then) placed again, each where
@@ -613,9 +685,12 @@ function Slots:Changed(slot)
     if not self.started then return end
     local p = Pr:Profile()
     local record = p and p.data and p.data.slots
-    if not record or GetTime() < (self.quietUntil or 0) then return end
+    if not record then return end
+    -- Other talents already, their event to come: not the profile's change
+    Pr:CheckTalents()
+    local quiet = Pr.following or GetTime() < (self.quietUntil or 0)
     if slot == 0 or slot == nil then
-        self:Snapshot(record)
+        if not quiet then self:Snapshot(record) end
         return
     end
     local list = self:List()
@@ -632,8 +707,8 @@ function Slots:Changed(slot)
             return
         end
     end
-    local had = record[slot]
-    if now or not (type(had) == "table" and had.pending) then record[slot] = now end
+    if quiet then return end
+    write(record, slot, now)
 end
 
 -- Every profile of the character: a slot its record doesn't know yet holds,
@@ -692,15 +767,24 @@ function Slots:Login()
     if not (p and p.data) then return end
     self:LearnStance()
     self:Seed(p)
-    local record = p.data.slots
-    -- Put in use at login (its talents, option): its actions placed, as at
-    -- any switch
-    if Pr.switchedAtLogin then
-        Pr.switchedAtLogin = nil
-        self:Restore(record)
-        return
+    -- Other talents than the last time here: their profile
+    if Pr:TalentsAtLogin() then return end
+    self:PlacePending(p.data.slots)
+    self:TakeBars(p.data.slots)
+end
+
+-- How many slots hold what a record says
+function Slots:Like(record)
+    local n = 0
+    for _, slot in ipairs(self:List()) do
+        if type(record) == "table" and record[slot] ~= nil and same(Slots.Content(slot), record[slot]) then n = n + 1 end
     end
-    self:PlacePending(record)
+    return n
+end
+
+-- The bars as the game has them, into a record (not while they look not
+-- loaded yet: every slot empty, the record not)
+function Slots:TakeBars(record)
     local any, known = false, false
     for _, slot in ipairs(self:List()) do
         if Slots.Content(slot) then any = true end
@@ -740,11 +824,14 @@ local function afterSwitch()
     if CK.Config and CK.Config.IsOpen and CK.Config:IsOpen() then CK.Config:Render() end
 end
 
--- Another set in use. In combat (its buttons are secure): once it ends
-function Pr:SetActive(id, quiet)
+-- Another set in use. In combat (its buttons are secure): once it ends.
+-- After a talent change (self.following) the bars aren't the ones of the set
+-- left any more: never kept in it; the set's own placed, even for the one
+-- already in use. asBars: the bars as the game has them are the new one's.
+function Pr:SetActive(id, quiet, asBars)
     local p = self:Profile()
     if not (p and self.shared and p.sets and findSet(p, id)) then return false end
-    if id == p.active then
+    if id == p.active and not self.following then
         self.pending = nil
         return true
     end
@@ -756,12 +843,19 @@ function Pr:SetActive(id, quiet)
     self.pending = nil
     self:Collect()
     -- What the slots hold, into the profile left (not while the game changes
-    -- its bars with the talents)
-    if type(p.data.slots) == "table" and GetTime() >= (Slots.quietUntil or 0) then Slots:Snapshot(p.data.slots) end
+    -- its bars with the talents, nor after)
+    if type(p.data.slots) == "table" and not self.following and GetTime() >= (Slots.quietUntil or 0) then
+        Slots:Snapshot(p.data.slots)
+    end
     swap(p, id)
     self:Activate()
+    if self.following then
+        self:TalentsDone(p)
+        -- (the spells of these talents learned a moment later: placed then)
+        self.placeUntil = GetTime() + 20
+    end
     if type(p.data.slots) == "table" then
-        Slots:Restore(p.data.slots)
+        if asBars then Slots:TakeBars(p.data.slots) else Slots:Restore(p.data.slots) end
     else
         -- A profile from before the slots: what they hold now
         p.data.slots = {}
@@ -840,11 +934,27 @@ function Pr:SpecSet(group)
     return p and p.specSets and p.specSets[group]
 end
 
+-- id: a profile; nil: none, these talents change nothing; "copy": a copy of
+-- the buttons made at the next change to them
 function Pr:SetSpecSet(group, id)
     local p = self:Profile()
     if not (p and p.specSets) then return end
     p.specSets[group] = id and findSet(p, id) and id or nil
+    p.specNone[group] = p.specSets[group] == nil and id ~= "copy" or nil
     if p.auto and group == self:SpecGroup() then self:FollowTalents() end
+end
+
+-- What a talents' row says: its profile; "copy", none yet: a copy of the
+-- buttons made the first time; "none", chosen. For the talents in use with
+-- none yet: the profile in use, linked to them when they change
+function Pr:SpecPlan(group)
+    local p = self:Profile()
+    if not (p and p.specSets) then return "none" end
+    local id = p.specSets[group]
+    if id then return "set", id end
+    if p.specNone[group] then return "none" end
+    if group == (self:SpecGroup() or p.specGroup) then return "set", p.active end
+    return "copy"
 end
 
 -- The set of the talents in use (option on)
@@ -854,22 +964,128 @@ function Pr:FollowTalents()
     if want then self:SetActive(want) end
 end
 
--- The talents changed: the game may change its own bars meanwhile. The
--- slots aren't followed for a moment; then the profile of these talents
--- (its slots placed over the game's), or, with none, the profile in use
--- keeps what the bars hold now
-function Pr:TalentsChanged()
+-- The talents changed: the game may change its own bars meanwhile, just
+-- before its event or just after. What the profile in use noted in the last
+-- moment is taken back (the game's change, not the player's: changing
+-- talents is a cast), and the slots aren't followed until the talents'
+-- profile is in use.
+function Pr:TalentsChanged(prev)
+    local p = self:Profile()
+    -- (before the world is loaded: Slots:Login)
+    if not p or not Slots.started then return end
+    -- (the talents not given at login: the ones before, by the event)
+    if not p.specGroup and type(prev) == "number" and prev > 0 then p.specGroup = prev end
     Slots.quietUntil = GetTime() + 2
-    C_Timer.After(2.1, function()
-        local p = Pr:Profile()
-        if not p then return end
-        local want = p.auto and p.specSets[Pr:SpecGroup() or 0]
-        if want and want ~= p.active then
-            Pr:SetActive(want)
-        elseif type(p.data.slots) == "table" then
-            Slots:Snapshot(p.data.slots)
+    local group = self:SpecGroup()
+    if group and p.specGroup and group ~= p.specGroup and not self.following then
+        Slots:Forget()
+        self.following = true
+        -- (seen here: logged out before it is done, done at the next login)
+        p.specSwitch = group
+    end
+    C_Timer.After(2.1, function() Pr:SettleTalents() end)
+end
+
+-- Other talents than the profile in use's, their event not come (yet)
+function Pr:CheckTalents()
+    local p = self:Profile()
+    if not p or not p.specGroup or self.following then return end
+    if (self:SpecGroup() or p.specGroup) ~= p.specGroup then self:TalentsChanged() end
+end
+
+-- The profile of the talents in use now: linked, or, the first time, a copy
+-- of the one in use; nil: these talents change nothing
+local function talentsSet(p, from, group)
+    if not p.auto then return nil end
+    if p.specSets[group] then return p.specSets[group] end
+    if not from then return nil end
+    if p.specNone[group] then
+        -- (the ones left had none either: no copy made on the way back)
+        if not p.specSets[from] then p.specNone[from] = true end
+        return nil
+    end
+    return Pr:CopyForTalents(from, group)
+end
+
+-- A moment after: their profile put in use, its slots placed over the
+-- game's; with none, the profile in use keeps what the bars hold now
+function Pr:SettleTalents()
+    local p = self:Profile()
+    if not p or self.pending then return end
+    local group = self:SpecGroup()
+    if group and p.specGroup and group ~= p.specGroup then
+        self.following = true
+        local want = talentsSet(p, p.specGroup, group)
+        if want then
+            self:SetActive(want, want == p.active)
+            return
         end
-    end)
+    end
+    self:TalentsDone(p)
+    -- (not over a profile's slots just placed: the event came twice)
+    if type(p.data.slots) == "table" and GetTime() >= (Slots.expectUntil or 0) then Slots:Snapshot(p.data.slots) end
+end
+
+-- The talents the profile in use goes with
+function Pr:TalentsDone(p)
+    self.following = nil
+    p.specGroup = self:SpecGroup() or p.specGroup
+    p.specSwitch = nil
+end
+
+-- At login, the world loaded (out of combat): the talents changed since the
+-- last time here. On another computer: the bars as the game has them are
+-- these talents' (it keeps them on its servers, see Slots:Login), unless
+-- they still are the other talents' (changed without the addon, bars that
+-- didn't follow): their profile's placed. Here, the change not done before
+-- the logout: placed too. True: done. The same talents: nothing (a profile
+-- picked by hand stays).
+function Pr:TalentsAtLogin()
+    local p = self:Profile()
+    local group = self:SpecGroup()
+    if not p or not group then return false end
+    local from, seen = p.specGroup, p.specSwitch == group
+    if from == group then
+        p.specSwitch = nil
+        return false
+    end
+    -- (from nil: a file from before, its talents not noted)
+    local want = talentsSet(p, from, group)
+    if not want or (from == nil and want == p.active) then
+        self:TalentsDone(p)
+        return false
+    end
+    local left, record = Slots:Like(p.data.slots), findSet(p, want).data
+    local theirs = Slots:Like(record and record.slots or p.data.slots)
+    self.following = true
+    self:SetActive(want, want == p.active, from ~= nil and not seen and theirs >= left)
+    return true
+end
+
+-- The first time with these talents (asked): the profile in use copied, its
+-- buttons, wheels and bars as they were before the change, for them; it is
+-- the other talents' own from now on. No room left: told, nothing changes.
+function Pr:CopyForTalents(from, group)
+    local L = CK.L
+    local p = self:Profile()
+    if #p.sets >= Pr.MAX_SETS then
+        CK:Print(L.PROFILE_TALENTS_FULL, Pr.MAX_SETS)
+        return nil
+    end
+    self:Collect()
+    local data = {}
+    for _, f in ipairs(SET_FIELDS) do data[f] = copy(p.data[f]) end
+    local name = group == 1 and L.LBL_PROFILE_PRIMARY or L.LBL_PROFILE_SECONDARY
+    for _, set in ipairs(p.sets) do
+        if set.name == name then name = newName(p) break end
+    end
+    local id = p.nextSet
+    p.nextSet = id + 1
+    p.sets[#p.sets + 1] = { id = id, name = name, data = data }
+    if not p.specSets[from] then p.specSets[from], p.specNone[from] = p.active, nil end
+    p.specSets[group] = id
+    CK:Print(L.PROFILE_TALENTS_COPIED, name, findSet(p, p.specSets[from]).name)
+    return id
 end
 
 -- The character not known at login (its name or realm not given yet): its
@@ -889,9 +1105,9 @@ do
     pcall(f.RegisterEvent, f, "ACTIVE_TALENT_GROUP_CHANGED")
     f:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
     f:RegisterEvent("UPDATE_BONUS_ACTIONBAR")
-    f:SetScript("OnEvent", function(_, event, slot)
+    f:SetScript("OnEvent", function(_, event, slot, prev)
         if event == "ACTIVE_TALENT_GROUP_CHANGED" then
-            Pr:TalentsChanged()
+            Pr:TalentsChanged(prev)
             return
         end
         if event == "PLAYER_REGEN_ENABLED" then
@@ -913,6 +1129,12 @@ do
         end
         Pr:Retry()
         Pr:DropForeignSpells(true)
+        if event == "SPELLS_CHANGED" then Pr:CheckTalents() end
+        if event == "SPELLS_CHANGED" and GetTime() < (Pr.placeUntil or 0) and not Pr.following
+            and not InCombatLockdown() and not GetCursorInfo() then
+            local p = Pr:Profile()
+            Slots:PlacePending(p and p.data.slots)
+        end
         if event == "PLAYER_ENTERING_WORLD" and not Slots.started and Pr:Profile() and not InCombatLockdown() then
             Slots.started = true
             Slots:Login()
@@ -952,7 +1174,11 @@ function Pr:Diagnose()
         DEFAULT_CHAT_FRAME:AddMessage("  " .. format(L.PROFILE_DIAG_SLOTS, #Slots:List(), kept, waiting, stances))
         for _, set in ipairs(p.sets or {}) do
             local data = set.id == p.active and { mapping = s.mapping, replaced = s.replaced, myWheels = s.myWheels } or set.data or {}
-            DEFAULT_CHAT_FRAME:AddMessage(format("  %s %s: %s", set.id == p.active and ">" or "-", set.name, summary(data)))
+            local talents = {}
+            if p.specSets[1] == set.id then talents[#talents + 1] = L.LBL_PROFILE_PRIMARY end
+            if p.specSets[2] == set.id then talents[#talents + 1] = L.LBL_PROFILE_SECONDARY end
+            DEFAULT_CHAT_FRAME:AddMessage(format("  %s %s: %s%s", set.id == p.active and ">" or "-", set.name, summary(data),
+                #talents > 0 and " (" .. table.concat(talents, ", ") .. ")" or ""))
         end
     end
     local others = {}

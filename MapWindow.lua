@@ -1147,6 +1147,8 @@ local function displayRows(b)
         step = function(d)
             f.sideBars = (SBars.Chosen() + d) % #sides
             SBars:Apply()
+            -- (their slots kept by the profiles while shown)
+            CK.Profiles.Slots:Relist()
         end })
     local noSide = SBars.Chosen() == 0
     b.check({ id = "d_side_tracker", label = L.LBL_SIDE_BARS_TRACKER, indent = true, disabled = noSide,
