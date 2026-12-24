@@ -569,14 +569,21 @@ before):
 
 Comfort › Target timers (hunters only, off by default; asked): your hawks summoned (one or two at
 once, the game's totem slots) on the nameplate over your target, with their time left. The game's
-own round icons under your pet's frame stay as they are. Enemy nameplates must be shown. Two
+own round icons under your pet's frame stay as they are. Enemy nameplates must be shown. Three
 displays:
 
 - **Hawk icons** (the default): the game's hawk icon copied (its round icon, its ring, the countdown
   under it in its font, written by the game itself), at the right of the target's level box, side by
   side; as big on the screen as the game's, whatever the nameplate's scale. A stun the game shows there
-  moves them to its right while it lasts. The turning shade of the
-  game's icon can't be copied: the game keeps that function to itself.
+  moves them to its right while it lasts.
+- **With your debuffs** (asked): each hawk among your debuffs over the target, as if the game followed
+  it there: the game's own icon frame, at its size, with its turning shade and countdown. A new hawk
+  takes the next place of the row, a debuff cast after it goes behind it, the row closes up when one
+  ends, and a long row goes on above, as the game's. The game's own list can't be given a hawk (it would
+  stop in combat): the hawks are icons of the addon on its grid, and the game's icons after a hawk are
+  moved along it. The game hides in combat which debuff is which: when one ends before its time (a
+  dispel), the hawk may end up one place off its real order. On another target, the hawks come after the
+  debuffs already there.
 - **Bars**: a copy of the nameplate's cast bar for each hawk, under the cast bar: its background, a
   blue fill emptying from right to left, its spark, its frame; the hawk's icon and name and the
   countdown in or under the bar as your nameplates show a cast's name. **Bar thickness** (by default
@@ -584,7 +591,8 @@ displays:
   pixels.
 
 In combat the game hides the hawks' values from addons: their timers and icons go straight to the
-game's own widgets, and an empty slot never shows. `/ec timers` tells what the game gives.
+game's own widgets, and an empty slot never shows. `/ec timers` tells what the game gives (the debuffs'
+row and its order too).
 
 ## Tabbed wheel
 
