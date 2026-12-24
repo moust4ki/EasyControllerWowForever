@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.31.0
+
+**Hunters: your hawks among your debuffs.** The hawk timers have a third display: each hawk takes its place
+in the row of your debuffs over the target, as if the game followed it there.
+
+- **The same icon**: the game's own debuff icon, at the size you set for them, with its turning shade and
+  its countdown.
+- **The same order**: a new hawk takes the next place, a debuff cast after it goes behind it, and the row
+  closes up when one ends. On another target, the hawks come after the debuffs already there.
+- **To turn it on**: Comfort › Target timers › Display › *With your debuffs*. The round hawk icons beside
+  the target's level (still the default) and the bars stay as they were.
+
 ## 1.30.0
 
 **Dual specialization: each of your talents has its own buttons, by itself.** The first time your talents

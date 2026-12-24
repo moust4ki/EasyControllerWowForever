@@ -38,21 +38,12 @@ Every feature you don't need can be turned off to save even more resources.
 
 **[▶ Watch "Healer Mode Demo" on YouTube](https://www.youtube.com/watch?v=JXDERP1FTDg)**
 
-## What's new in 1.30.0
-**Dual specialization: each of your talents has its own buttons, by itself.** The first time your talents change, your buttons, wheels and bars are copied into a new profile for them: change it as you like. Back to your first talents, your first setup comes back as it was.
+## What's new in 1.31.0
+**Hunters: your hawks among your debuffs.** The hawk timers have a third display: each hawk takes its place in the row of your debuffs over the target, as if the game followed it there.
 
-- **Nothing to set up**: the chat tells you when the copy is made, and each talents' profile then comes back with them, at login too. In a fight, the change waits for its end. A spell the talents don't have yet leaves its slot empty, and comes back once you learn it.
-- **In your hands** (Profiles tab): pick another profile for either talents, *None* (they change nothing), or turn it all off. If you had linked profiles to your talents yourself, they stay as they are, and off if you had turned it off. A character has 5 profiles at most: with all 5 taken, none is made and the chat says so.
-- **Action bars 4 and 5** are kept by the profiles too while the addon shows them, and so are the groups of spells on your bars (the hunter's aspects).
-- **Macros in the wheels**: a macro now shows the cooldown of the spell or item it runs, and turns blue without the mana for it, grey when it can't be used, red when too far, as a spell does. Mini wheels, D-pad wheels and big ones.
-- **Every food and drink of the game** is now known by the consumables wheel (374 of them): battleground rations, juices, raw fish, feasts and all that Cooking makes. Some were missing, others were taken for potions. The wheel now goes up to 5 pages (it was 3).
-
-**Fixed:**
-
-- **Items you set down** (a sleeping bag, a campfire kit): since 1.29.1 the game could answer "Out of range". Once the item is picked, the game's circle shows on the ground: aim it with the camera, then **X** puts it there and **B** cancels, without opening the wheel again. Out of combat; in a fight, pick the item again in the wheel to put it down.
-- **Profiles linked to your talents**: 2 seconds after a change of talents, the bars of the new ones were written into the profile of the old ones.
-- **A slot emptied right after a change of profile** came back full the next time.
-- **Macros on the paddles**: one that uses an item now shows that item's cooldown.
+- **The same icon**: the game's own debuff icon, at the size you set for them, with its turning shade and its countdown.
+- **The same order**: a new hawk takes the next place, a debuff cast after it goes behind it, and the row closes up when one ends. On another target, the hawks come after the debuffs already there.
+- **To turn it on**: Comfort › Target timers › Display › *With your debuffs*. The round hawk icons beside the target's level (still the default) and the bars stay as they were.
 
 ## Features
 - **First launch guide**: six screens, with the gamepad, to set everything up (again from Home › Guide or `/ec welcome`)
