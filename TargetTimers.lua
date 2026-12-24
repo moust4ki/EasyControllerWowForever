@@ -9,8 +9,9 @@ local _, CK = ...
 --     and ring, the countdown under it in its font), at the right of the
 --     plate's level box, side by side, as big on the screen as the game's,
 --     after the crowd control icons the game shows there (a friend's stun);
---     the turning shade the game puts on it can't be copied (its
---     Cooldown:SetCooldown is protected for addons);
+--   - debuffs (asked: "as if the game followed them there"): among the
+--     player's debuffs over the plate, in the game's own icon frame, each in
+--     the order it came: see "With the debuffs" below;
 --   - bars: a copy of the plate's cast bar under it (its background, the
 --     crafting's blue fill, its spark, the frame its Edit Mode preview
 --     shows; its sizes and style the player's plates' own, read live: the
@@ -58,6 +59,9 @@ local ICON_GAP = 2          -- between the level box (or a stun) and the icons
 -- From one icon to the next (asked: closer than the game's 37 px buttons
 -- side by side: their 30 px rings 4 px apart)
 local ICON_STEP = 34
+-- The icons the game shows over a plate (Blizzard_NamePlateAuras): their
+-- template, 25 px (before the game's size option), so many a line
+local AURA = { template = "NameplateAuraItemTemplate", size = 25, perLine = 8 }
 
 local function settings() return CK.db.settings.targetTimers end
 
@@ -93,9 +97,23 @@ function T:On()
     return class == "HUNTER" and CK.db ~= nil and settings().enabled == true
 end
 
--- "icons" (by default) or "bars"
+-- The game's debuff icon frame there to be used
+function T.CanJoinDebuffs()
+    local ok, info = call(C_XMLUtil and C_XMLUtil.GetTemplateInfo, AURA.template)
+    return ok and info ~= nil
+end
+
+-- The displays to choose from
+function T.Displays()
+    if T.CanJoinDebuffs() then return { "icons", "debuffs", "bars" } end
+    return { "icons", "bars" }
+end
+
+-- "icons" (by default), "debuffs" or "bars"
 function T:Display()
-    return CK.db and settings().display == "bars" and "bars" or "icons"
+    local chosen = CK.db and settings().display
+    if chosen == "bars" or (chosen == "debuffs" and T.CanJoinDebuffs()) then return chosen end
+    return "icons"
 end
 
 -- The player's plates' cast bar, as the game sets it now (their size
@@ -405,7 +423,8 @@ end
 
 -- Off the plate (gone, or another mob's now): hidden, back on UIParent
 function T:Detach()
-    for _, key in ipairs({ "Icons", "Bars" }) do
+    self:LeaveDebuffs()
+    for _, key in ipairs({ "Icons", "Debuffs", "Bars" }) do
         local f = self[key]
         if f then
             f:Hide()
@@ -504,6 +523,258 @@ function T:ShowIcons(uf, hawks)
     self.items = self.icons
     self.count = #hawks
     f:SetShown(#hawks > 0)
+end
+
+---------------------------------------------------------------------------
+-- With the debuffs: the hawks among the player's debuffs over the plate, as
+-- if the game followed them there (asked): its own icon frame, size, turning
+-- shade and countdown; each new one at the end of the row, a debuff cast
+-- after a hawk behind it, the row closed up when one ends.
+--
+-- The game's list itself can't be given a hawk: the values it goes through
+-- in combat are hidden from any code an addon touched, its debuffs would
+-- stop with an error. So the hawks are frames of ours on its grid, and the
+-- game's icons after a hawk are moved along it (their anchors only, each
+-- time the game has put them back in order).
+--
+-- Which debuff is which is hidden in combat: the row's order is kept from
+-- one look to the next by their number alone. The game adds a new one at
+-- the end; for one that went, its icon's countdown says it was over, else
+-- the last one is taken (the hawks don't move then).
+---------------------------------------------------------------------------
+local ENDED_FOR = 2         -- seconds a countdown over counts for the one gone
+
+-- The plate's debuffs: the game's grid
+function T.DebuffList(uf)
+    local auras = uf.AurasFrame
+    local list = type(auras) == "table" and auras.DebuffListFrame or nil
+    return type(list) == "table" and list or nil
+end
+
+-- The game's icons in it, in order; nil when it doesn't say
+function T.GameDebuffs(list)
+    if not isShown(list) then return {} end
+    local children = { call(list.GetChildren, list) }
+    if children[1] ~= true then return nil end
+    local icons, rank = {}, {}
+    for i = 2, #children do
+        local icon = children[i]
+        if isShown(icon) then
+            icons[#icons + 1] = icon
+            local index = plain(icon.layoutIndex)
+            rank[icon] = type(index) == "number" and index or i
+        end
+    end
+    table.sort(icons, function(a, b) return rank[a] < rank[b] end)
+    return icons
+end
+
+-- The row's order: the game's icons ({ ended = when its countdown was over })
+-- and the hawks ({ slot }). From the last one: the hawks gone and the
+-- debuffs gone out, the new ones at the end.
+function T.Order(last, count, hawks, now)
+    local there, placed = {}, {}
+    for _, hawk in ipairs(hawks) do there[hawk.slot] = true end
+    local order, game = {}, 0
+    for _, e in ipairs(last) do
+        if not e.slot then
+            game = game + 1
+            order[#order + 1] = e
+        elseif there[e.slot] then
+            placed[e.slot] = true
+            order[#order + 1] = e
+        end
+    end
+    while game > count do
+        local over
+        for i, e in ipairs(order) do
+            if not e.slot then
+                if e.ended and now - e.ended < ENDED_FOR then
+                    over = i
+                    break
+                end
+                over = i
+            end
+        end
+        table.remove(order, over)
+        game = game - 1
+    end
+    for _ = game + 1, count do order[#order + 1] = {} end
+    for _, hawk in ipairs(hawks) do
+        if not placed[hawk.slot] then order[#order + 1] = { slot = hawk.slot } end
+    end
+    return order
+end
+
+-- The game's icons first, then the hawks in their order: a new target, icons
+-- that can't be moved, or a place maybe empty (never between two debuffs)
+function T.HawksLast(order, count)
+    local out = {}
+    for i = 1, count do out[i] = {} end
+    for _, e in ipairs(order) do
+        if e.slot then out[#out + 1] = e end
+    end
+    return out
+end
+
+-- The nth place of the grid, for an icon at the game's scale (its anchors
+-- are in its own units, the game's grid does the same)
+local function putAt(icon, list, n, perLine)
+    icon:ClearAllPoints()
+    icon:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", ((n - 1) % perLine) * AURA.size, math.floor((n - 1) / perLine) * AURA.size)
+end
+
+local function perLine(list)
+    local n = plain(list.stride)
+    return type(n) == "number" and n >= 1 and n or AURA.perLine
+end
+
+-- One of the game's icons may be moved (never a frame it locks in combat)
+local function movable(icon)
+    local ok, protected = call(icon.IsProtected, icon)
+    return ok and (plain(protected) == false or not InCombatLockdown())
+end
+
+-- An icon of the game's whose countdown is over: the debuff that goes next.
+-- (The game takes any of its frames for any icon, stuns too: whose it is,
+-- noted anew each time.)
+local WEAK = { __mode = "k" }
+local entryOf = setmetatable({}, WEAK)
+local shifted = setmetatable({}, WEAK)      -- its icons moved by us
+local heard = setmetatable({}, WEAK)
+local function hearEnd(icon)
+    local cooldown = icon.Cooldown
+    if type(cooldown) ~= "table" or heard[cooldown] then return end
+    heard[cooldown] = true
+    call(cooldown.HookScript, cooldown, "OnCooldownDone", function()
+        local e = entryOf[icon]
+        if e then e.ended = GetTime() end
+    end)
+end
+
+-- Each time the game has put its row in order: ours again, before it shows
+local function hearLayout(list)
+    if heard[list] then return end
+    heard[list] = true
+    call(hooksecurefunc, list, "Layout", function()
+        local f = T.Debuffs
+        if f and f.list == list and f:IsShown() then pcall(T.PlaceDebuffs, T, true) end
+    end)
+end
+
+-- Everyone at their place. Without force, only when a debuff came or went.
+function T:PlaceDebuffs(force)
+    local f = self.Debuffs
+    local list, hawks = f.list, f.hawks
+    local icons = T.GameDebuffs(list)
+    if not icons then return false end
+    if not force and f.gameCount == #icons then return true end
+    if f.newPlate then self.order = T.HawksLast(self.order or {}, #icons) end
+    f.newPlate = nil
+    f.gameCount = #icons
+    self.order = T.Order(self.order or {}, #icons, hawks, GetTime())
+    local order, free = self.order, true
+    for _, icon in ipairs(icons) do free = free and movable(icon) end
+    for _, hawk in ipairs(hawks) do free = free and hawk.shown == true end
+    if not free then order = T.HawksLast(order, #icons) end
+    local ours, stride, game = {}, perLine(list), 0
+    for i = 1, self.count do ours[self.items[i].slot] = self.items[i] end
+    entryOf = setmetatable({}, WEAK)
+    for n, e in ipairs(order) do
+        if e.slot then
+            putAt(ours[e.slot], list, n, stride)
+        else
+            game = game + 1
+            local icon = icons[game]
+            entryOf[icon] = e
+            hearEnd(icon)
+            if (n ~= game or shifted[icon]) and movable(icon) then
+                pcall(putAt, icon, list, n, stride)
+                shifted[icon] = n ~= game or nil
+            end
+        end
+    end
+    return true
+end
+
+-- The game's row given back as the game puts it
+function T:LeaveDebuffs()
+    local f = self.Debuffs
+    if not (f and f.list) then return end
+    local stride = perLine(f.list)
+    for n, icon in ipairs(T.GameDebuffs(f.list) or {}) do
+        if shifted[icon] and movable(icon) then
+            pcall(putAt, icon, f.list, n, stride)
+            shifted[icon] = nil
+        end
+    end
+    f.list, f.gameCount = nil, nil
+end
+
+-- The hawk's icon: the game's frame for a debuff
+function T:DebuffIcon(i)
+    self.debuffIcons = self.debuffIcons or {}
+    local b = self.debuffIcons[i]
+    if b then return b end
+    b = CK.NewFrame("Frame", nil, self.Debuffs, AURA.template)
+    -- (as the game sets it for a debuff; the flash at its end off: the hawk
+    -- goes a moment after)
+    pcall(b.Cooldown.SetDrawEdge, b.Cooldown, true)
+    pcall(b.Cooldown.SetDrawBling, b.Cooldown, false)
+    self.debuffIcons[i] = b
+    return b
+end
+
+-- Its turning shade and countdown: the game's timer, else plain times
+local function setShade(cooldown, hawk)
+    if hawk.duration and pcall(cooldown.SetCooldownFromDurationObject, cooldown, hawk.duration) then return end
+    local start, length = plain(hawk.start), plain(hawk.length)
+    if type(start) == "number" and type(length) == "number" then
+        pcall(cooldown.SetCooldown, cooldown, start, length)
+    else
+        pcall(cooldown.Clear, cooldown)
+    end
+end
+
+-- False: the game's row can't be read (the round icons then)
+function T:ShowDebuffs(uf, hawks)
+    local list = T.DebuffList(uf)
+    if not (list and T.GameDebuffs(list)) then return false end
+    local f = holder(self, "Debuffs", uf)
+    if #hawks == 0 then
+        self:LeaveDebuffs()
+        self.order, self.count = nil, 0
+        f:Hide()
+        return true
+    end
+    if f.list ~= list then
+        self:LeaveDebuffs()
+        f.list, f.newPlate = list, true
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 0, 0)
+        -- (their icons on the level of the game's)
+        local ok, level = call(list.GetFrameLevel, list)
+        level = ok and plain(level)
+        if type(level) == "number" then f:SetFrameLevel(level) end
+        hearLayout(list)
+    end
+    local scale = plain(uf.AurasFrame.auraItemScale)
+    scale = type(scale) == "number" and scale > 0 and scale or 1
+    for i, hawk in ipairs(hawks) do
+        local b = self:DebuffIcon(i)
+        b:SetScale(scale)
+        b.slot = hawk.slot
+        b.Icon:SetTexture(hawk.icon)
+        setShade(b.Cooldown, hawk)
+        showHawk(b, hawk)
+    end
+    for i = #hawks + 1, #self.debuffIcons do self.debuffIcons[i]:Hide() end
+    self.items = self.debuffIcons
+    self.count = #hawks
+    f.hawks = hawks
+    self:PlaceDebuffs(true)
+    f:Show()
+    return true
 end
 
 ---------------------------------------------------------------------------
@@ -689,12 +960,19 @@ function T:Refresh()
     end
     local canHide = UIParent and UIParent.SetAlphaFromBoolean ~= nil
     local hawks = T.Hawks(canHide)
-    if self:Display() == "bars" then
-        if self.Icons then self.Icons:Hide() end
+    local display = self:Display()
+    if display == "debuffs" and not self:ShowDebuffs(uf, hawks) then display = "icons" end
+    if display == "bars" then
         self:ShowBars(uf, hawks)
-    else
-        if self.Bars then self.Bars:Hide() end
+    elseif display == "icons" then
         self:ShowIcons(uf, hawks)
+    end
+    -- The other displays
+    if display ~= "icons" and self.Icons then self.Icons:Hide() end
+    if display ~= "bars" and self.Bars then self.Bars:Hide() end
+    if display ~= "debuffs" and self.Debuffs then
+        self:LeaveDebuffs()
+        self.Debuffs:Hide()
     end
 end
 
@@ -713,6 +991,8 @@ function T:Tick(elapsed)
     self.elapsed = 0
     local f = self.Icons
     if f and f.plate and f:IsShown() then self:PlaceIcons(f.plate, f.ratio) end
+    local d = self.Debuffs
+    if d and d.list and d:IsShown() then self:PlaceDebuffs() end
     local now = GetTime()
     for i = 1, self.count or 0 do
         local item = self.items and self.items[i]
@@ -748,6 +1028,14 @@ function T:Diagnose()
         DEFAULT_CHAT_FRAME:AddMessage(format("  %s: shown %s, at %s%s", key, tostring(isShown(box)),
             okP and show(relPoint) or "(error)", self.Icons and self.Icons.anchor == box and " <- the icons" or ""))
     end
+    -- The debuffs' row: the game's icons, the order kept
+    local row = uf and T.DebuffList(uf)
+    local icons = row and T.GameDebuffs(row)
+    local order = {}
+    for i, e in ipairs(self.order or {}) do order[i] = e.slot and "hawk" .. e.slot or "game" end
+    DEFAULT_CHAT_FRAME:AddMessage(format("  debuff row: %s of the game's, %s a line, scale %s, its icon frame %s; order {%s}",
+        icons and #icons or "?", row and show(row.stride) or "?", row and show(uf.AurasFrame.auraItemScale) or "?",
+        T.CanJoinDebuffs() and "there" or "missing", table.concat(order, " ")))
     local ok, slots = call(GetNumTotemSlots)
     local there = T.ActiveSlots()
     local list = {}

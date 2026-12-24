@@ -86,7 +86,7 @@ Every feature you don't need can be turned off to save even more resources.
 - **Vibrations** on the events you pick
 - **Bag counters** (arrows, soul shards, reagents, bag space…) that glow when you run low, and a **poison menu** for rogues: a poison, a weapon, applied
 - **Reminders**: ore and herb tracking or poisons forgotten, said at the top of the screen
-- **Hawk timers** for hunters: your hawks' countdown on your target's nameplate, as the game's icons or as bars
+- **Hawk timers** for hunters: your hawks' countdown on your target's nameplate, as the game's icons, among your debuffs or as bars
 - **Better items**: highlights upgrade items in your bags
 - **At merchants**: auto-sell junk and auto-repair
 - **Auction house prices**: scan the whole auction house in one press, then every item tooltip tells its lowest price, its usual price over 14 days, the merchant's, what disenchanting it gives and is worth, and whether to sell it there, to the merchant or disenchant it; a mark on each item of your bags telling where it sells best, the auction house ones posted one press each; each recipe's profit in the professions window
@@ -261,7 +261,7 @@ the bags. Its number is the total of the poisons you carry. It works in combat.
 **Hawk timers (hunters)**
 Your hawks (one or two at once) on the nameplate over your target, with their time left: the game's
 own hawk icon with its countdown, at the right of the target's level (the icons under your pet's
-frame stay; they move aside for a stun shown there), or a bar like the nameplate's cast bar for each hawk, under it, its thickness and gap
+frame stay; they move aside for a stun shown there), each in its place among your debuffs over the target, as if the game followed it there, or a bar like the nameplate's cast bar for each hawk, under it, its thickness and gap
 yours to set. Enemy nameplates must be shown.
 
 **Reminders**
