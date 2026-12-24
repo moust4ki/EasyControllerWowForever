@@ -911,14 +911,17 @@ local function targetRows(b)
             T:Refresh()
         end })
     if not s.enabled then return end
-    -- The hawks as the game's icons (by default) or as bars
+    -- The hawks as the game's icons (by default), with the debuffs or as bars
+    local names = { icons = L.TT_ICONS, debuffs = L.TT_DEBUFFS, bars = L.TT_BARS }
     b.choice({ id = "tt_display", label = L.LBL_TT_DISPLAY, indent = true, tip = L.TIP_TT_DISPLAY,
-        text = function() return s.display == "bars" and L.TT_BARS or L.TT_ICONS end,
-        step = function()
-            s.display = s.display == "bars" and "icons" or "bars"
+        text = function() return names[T:Display()] end,
+        step = function(d)
+            local displays, at = T.Displays(), 1
+            for i, key in ipairs(displays) do if key == T:Display() then at = i end end
+            s.display = displays[(at - 1 + d) % #displays + 1]
             T:Refresh()
         end })
-    if s.display ~= "bars" then return end
+    if T:Display() ~= "bars" then return end
     b.slider({ id = "tt_thick", label = L.LBL_TT_THICKNESS, indent = true, tip = L.TIP_TT_THICKNESS,
         min = 0, max = 24, stepSize = 1,
         -- 0: the plate's cast bar's own
